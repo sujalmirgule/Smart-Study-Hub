@@ -1,0 +1,4 @@
+/* App.css — base page-level resets, no component styles here */
+#root {
+  min-height: 100vh;
+}

@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Study Hub – Your Study Life, Finally in Sync.</title>
+  <meta name="description" content="Smart Study Hub helps students manage tasks, exams, study sessions, and progress all in one intelligent, beautiful platform." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- CANVAS BACKGROUND -->
+  <canvas id="particles-canvas"></canvas>
+
+  <!-- NAV -->
+  <nav class="navbar" id="navbar">
+    <div class="nav-inner">
+      <div class="nav-logo">
+        <span class="logo-icon">⬡</span>
+        <span class="logo-text">Smart<span class="logo-accent">Study</span>Hub</span>
+      </div>
+      <a href="#signup" class="btn-nav-cta">Get Started</a>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero" id="home">
+    <div class="hero-glow-orb orb1"></div>
+    <div class="hero-glow-orb orb2"></div>
+    <div class="container">
+      <div class="hero-badge reveal">
+        <span class="badge-dot"></span>
+        <span>Now in Beta &mdash; Join 12,000+ Students</span>
+      </div>
+      <h1 class="hero-title reveal">
+        Your Study Life,<br />
+        <span class="gradient-text">Finally in Sync.</span>
+      </h1>
+      <p class="hero-sub reveal">
+        Manage tasks, exams, study sessions, and progress in one intelligent space &mdash; built for focused, ambitious students.
+      </p>
+      <div class="hero-ctas reveal">
+        <a href="#signup" class="btn-primary">Create My Study Space</a>
+        <a href="#features" class="btn-ghost">View Demo <span class="arrow">→</span></a>
+      </div>
+
+      <!-- FLOATING DASHBOARD CARD -->
+      <div class="hero-dashboard reveal-up">
+        <div class="dashboard-header">
+          <div class="dash-dot red"></div><div class="dash-dot yellow"></div><div class="dash-dot green"></div>
+          <span class="dash-title">StudyOS Dashboard</span>
+          <span class="dash-live"><span class="live-pulse"></span>Live</span>
+        </div>
+        <div class="dash-grid">
+          <div class="dash-stat">
+            <span class="stat-label">Today's Focus</span>
+            <span class="stat-val teal">4h 20m</span>
+            <div class="stat-bar"><div class="stat-fill" style="width:72%"></div></div>
+          </div>
+          <div class="dash-stat">
+            <span class="stat-label">Tasks Done</span>
+            <span class="stat-val green">8 / 11</span>
+            <div class="stat-bar"><div class="stat-fill green-fill" style="width:73%"></div></div>
+          </div>
+          <div class="dash-stat">
+            <span class="stat-label">Streak</span>
+            <span class="stat-val gold">🔥 14 days</span>
+          </div>
+          <div class="dash-stat">
+            <span class="stat-label">Next Exam</span>
+            <span class="stat-val">3 days</span>
+          </div>
+        </div>
+        <div class="dash-subjects">
+          <div class="subject-chip active">Math <span class="chip-tag">📘</span></div>
+          <div class="subject-chip">Physics <span class="chip-tag">⚛️</span></div>
+          <div class="subject-chip">Chem <span class="chip-tag">🧪</span></div>
+          <div class="subject-chip">Bio <span class="chip-tag">🧬</span></div>
+        </div>
+        <div class="dash-task-list">
+          <div class="task-row done"><span class="task-check">✓</span> Revise Kinematics</div>
+          <div class="task-row done"><span class="task-check">✓</span> Practice Integration</div>
+          <div class="task-row"><span class="task-check pending">○</span> Mock Test – Organic Chemistry</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SIGNUP FORM -->
+  <section class="signup-section" id="signup">
+    <div class="container">
+      <div class="form-card reveal">
+        <div class="form-card-header">
+          <h2>Start Your Study Journey</h2>
+          <p>Set up in 30 seconds. No credit card needed.</p>
+        </div>
+        <form class="signup-form" onsubmit="handleSignup(event)">
+          <div class="form-group">
+            <label for="fullname">Full Name</label>
+            <input type="text" id="fullname" placeholder="e.g. Aarav Sharma" autocomplete="name" />
+          </div>
+          <div class="form-group">
+            <label for="studylevel">Study Level / Class</label>
+            <select id="studylevel">
+              <option value="">Select your level</option>
+              <option>Class 9 – 10</option>
+              <option>Class 11 – 12</option>
+              <option>Undergraduate</option>
+              <option>Postgraduate</option>
+              <option>Competitive Exam</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="goal">Main Goal</label>
+            <input type="text" id="goal" placeholder="e.g. Crack JEE 2025" />
+          </div>
+          <button type="submit" class="btn-form-submit">
+            <span>Create My Study Space</span>
+            <span class="btn-arrow">→</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="workflow-section" id="workflow">
+    <div class="container">
+      <div class="section-label reveal">How It Works</div>
+      <h2 class="section-title reveal">Build Your <span class="gradient-text">Study Flow</span></h2>
+      <p class="section-sub reveal">Four simple steps to transform how you study.</p>
+      <div class="workflow-steps">
+        <div class="workflow-step reveal">
+          <div class="step-num">01</div>
+          <div class="step-icon">📚</div>
+          <h3>Organize Subjects</h3>
+          <p>Create subject spaces with topics, notes, and resources — all structured the way your mind works.</p>
+        </div>
+        <div class="workflow-step reveal">
+          <div class="step-num">02</div>
+          <div class="step-icon">📝</div>
+          <h3>Add Tasks & Deadlines</h3>
+          <p>Set assignments, revisions, and exam dates. Smart reminders keep you on track automatically.</p>
+        </div>
+        <div class="workflow-step reveal">
+          <div class="step-num">03</div>
+          <div class="step-icon">⏱️</div>
+          <h3>Plan Study Blocks</h3>
+          <p>AI-assisted timetable builds your day around your energy, free time, and priority subjects.</p>
+        </div>
+        <div class="workflow-step reveal">
+          <div class="step-num">04</div>
+          <div class="step-icon">📈</div>
+          <h3>Track Daily Progress</h3>
+          <p>Visual analytics show streaks, subject balance, weak zones, and improvement velocity.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="features-section" id="features">
+    <div class="container">
+      <div class="section-label reveal">Core Features</div>
+      <h2 class="section-title reveal">Built for <span class="gradient-text">Focus</span></h2>
+      <div class="features-grid">
+        <div class="feature-card reveal">
+          <div class="feature-icon">🗓️</div>
+          <h3>Smart Timetable</h3>
+          <p>Auto-generated schedules that adapt to your exam dates and study load.</p>
+          <div class="card-glow"></div>
+        </div>
+        <div class="feature-card reveal">
+          <div class="feature-icon">✅</div>
+          <h3>Assignment Manager</h3>
+          <p>Never miss a deadline. Track every task across all subjects in one view.</p>
+          <div class="card-glow"></div>
+        </div>
+        <div class="feature-card reveal">
+          <div class="feature-icon">🎯</div>
+          <h3>Focus Mode</h3>
+          <p>Distraction-free Pomodoro sessions with ambient sounds and session analytics.</p>
+          <div class="card-glow"></div>
+        </div>
+        <div class="feature-card reveal">
+          <div class="feature-icon">📊</div>
+          <h3>Progress Analytics</h3>
+          <p>See exactly how your study hours translate to subject mastery over time.</p>
+          <div class="card-glow"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SMART INTELLIGENCE -->
+  <section class="intelligence-section" id="intelligence">
+    <div class="container">
+      <div class="intel-layout">
+        <div class="intel-text reveal">
+          <div class="section-label">AI-Powered</div>
+          <h2 class="section-title">Study Smarter with <span class="gradient-text">Intelligence</span></h2>
+          <ul class="intel-points">
+            <li><span class="intel-dot"></span><strong>Adaptive Scheduling</strong> — your plan updates as your life does</li>
+            <li><span class="intel-dot"></span><strong>Missed-Task Recovery</strong> — skipped session? AI reschedules it</li>
+            <li><span class="intel-dot"></span><strong>Personalized Study Flow</strong> — learns your peak focus hours</li>
+            <li><span class="intel-dot"></span><strong>Next-Best Action</strong> — always know exactly what to study next</li>
+          </ul>
+        </div>
+        <div class="intel-card reveal-up">
+          <div class="intel-card-header">
+            <span class="ai-badge">⚡ AI Insight</span>
+          </div>
+          <div class="intel-rec">
+            <div class="rec-icon">🧠</div>
+            <div>
+              <p class="rec-title">Suggested Next Session</p>
+              <p class="rec-sub">Organic Chemistry — Chapter 7</p>
+              <p class="rec-reason">You haven't revised this in 5 days and your exam is in 3.</p>
+            </div>
+          </div>
+          <div class="intel-metrics">
+            <div class="metric">
+              <span class="m-label">Weak Zone</span>
+              <span class="m-val red-val">Thermodynamics</span>
+            </div>
+            <div class="metric">
+              <span class="m-label">Best Day</span>
+              <span class="m-val">Tuesday</span>
+            </div>
+            <div class="metric">
+              <span class="m-label">Peak Time</span>
+              <span class="m-val teal">9–11 AM</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAILORED TO YOU -->
+  <section class="tailored-section" id="tailored">
+    <div class="container">
+      <div class="section-label reveal">For Every Student</div>
+      <h2 class="section-title reveal">Tailored <span class="gradient-text">To You</span></h2>
+      <div class="tailored-grid">
+        <div class="tailored-card reveal">
+          <div class="tailored-icon">🏫</div>
+          <h3>School Students</h3>
+          <p>Class schedules, homework tracker, and exam prep built for grades 6–12.</p>
+          <div class="tailored-tag">Class 6 – 12</div>
+        </div>
+        <div class="tailored-card reveal featured-card">
+          <div class="tailored-icon">🎓</div>
+          <h3>College Students</h3>
+          <p>Semester planner, project deadlines, and GPA-focused study analytics.</p>
+          <div class="tailored-tag teal-tag">Most Popular</div>
+        </div>
+        <div class="tailored-card reveal">
+          <div class="tailored-icon">🏆</div>
+          <h3>Exam Aspirants</h3>
+          <p>JEE, NEET, UPSC — goal-driven study plans with mock test integration.</p>
+          <div class="tailored-tag">Competitive</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TESTIMONIALS -->
+  <section class="testimonials-section" id="testimonials">
+    <div class="container">
+      <div class="section-label reveal">Student Stories</div>
+      <h2 class="section-title reveal">Real <span class="gradient-text">Results</span></h2>
+      <div class="testimonials-grid">
+        <div class="testimonial-card reveal">
+          <div class="stars">★★★★★</div>
+          <p class="testimonial-text">"Smart Study Hub completely changed how I prepare. I went from scattered notes and missed deadlines to a clear, focused plan every single day. My JEE score improved by 40 percentile in 2 months."</p>
+          <div class="testimonial-author">
+            <div class="author-avatar">AS</div>
+            <div>
+              <div class="author-name">Aarav Sharma</div>
+              <div class="author-role">JEE Aspirant, Delhi</div>
+            </div>
+          </div>
+        </div>
+        <div class="testimonial-card reveal">
+          <div class="stars">★★★★★</div>
+          <p class="testimonial-text">"The AI timetable feature is insane. It automatically adjusted my schedule when I fell sick for 3 days and helped me recover everything before my semester exams. This feels like having a personal mentor."</p>
+          <div class="testimonial-author">
+            <div class="author-avatar">PK</div>
+            <div>
+              <div class="author-name">Priya Krishnamurthy</div>
+              <div class="author-role">B.Tech 2nd Year, Bangalore</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FINAL CTA -->
+  <section class="final-cta-section">
+    <div class="container">
+      <div class="final-cta-card reveal">
+        <div class="cta-glow-orb"></div>
+        <h2>Ready to Build Your<br /><span class="gradient-text">Perfect Study System?</span></h2>
+        <p>Join thousands of students who study smarter, not harder.</p>
+        <a href="#signup" class="btn-primary">Create My Study Space — It's Free</a>
+        <p class="cta-note">No credit card. No setup fees. Just results.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <div class="nav-logo">
+            <span class="logo-icon">⬡</span>
+            <span class="logo-text">Smart<span class="logo-accent">Study</span>Hub</span>
+          </div>
+          <p>Your study life, finally in sync.</p>
+        </div>
+        <div class="footer-links">
+          <div class="footer-col">
+            <h4>Product</h4>
+            <a href="#features">Features</a>
+            <a href="#workflow">How It Works</a>
+            <a href="#intelligence">AI Engine</a>
+            <a href="#signup">Get Started</a>
+          </div>
+          <div class="footer-col">
+            <h4>Students</h4>
+            <a href="#tailored">School</a>
+            <a href="#tailored">College</a>
+            <a href="#tailored">Competitive</a>
+          </div>
+          <div class="footer-col">
+            <h4>Connect</h4>
+            <a href="#">Twitter / X</a>
+            <a href="#">Instagram</a>
+            <a href="#">Discord</a>
+            <a href="#">LinkedIn</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2025 Smart Study Hub. Built with 🧠 for ambitious students.</p>
+        <div class="footer-legal">
+          <a href="#">Privacy</a>
+          <a href="#">Terms</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

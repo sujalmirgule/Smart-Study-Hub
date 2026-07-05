@@ -1,0 +1,4227 @@
+=========================================================
+         SMART STUDY HUB - SOURCE CODE APPENDIX          
+=========================================================
+
+Note: This document contains the core architectural files 
+of the application, spanning Database, Backend, and Frontend.
+
+
+
+
+=========================================================
+1. DATABASE SCHEMA (Prisma)
+File Path: \backend\prisma\schema.prisma
+=========================================================
+
+// This is your Prisma schema file
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum TaskPriority {
+  low
+  medium
+  high
+}
+
+enum TaskStatus {
+  pending
+  in_progress
+  done
+}
+
+enum AssignmentStatus {
+  pending
+  submitted
+  graded
+  missed
+}
+
+enum FocusMode {
+  pomodoro
+  custom
+  deep_focus
+  short_break
+  long_break
+}
+
+enum DayOfWeek {
+  Mon
+  Tue
+  Wed
+  Thu
+  Fri
+  Sat
+  Sun
+}
+
+enum ScheduleStatus {
+  done
+  active
+  upcoming
+  break
+}
+
+enum RoomStatus {
+  open
+  live
+  closed
+}
+
+enum ResourceType {
+  video
+  book
+  pdf
+  link
+  note
+}
+
+enum ChatRole {
+  user
+  assistant
+}
+
+enum QuizType {
+  mcq
+  flashcard
+  short
+}
+
+enum FriendRequestStatus {
+  pending
+  accepted
+  rejected
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// User & Auth
+// ─────────────────────────────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String?  @default("Student")
+  goal         String?
+  phone        String?
+  level        String?  @default("General")
+  avatarUrl    String?
+  theme        String   @default("dark")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  settings           UserSettings?
+  refreshTokens      RefreshToken[]
+  subjects           Subject[]
+  tasks              Task[]
+  assignments        Assignment[]
+  exams              Exam[]
+  notes              Note[]
+  focusSessions      FocusSession[]
+  plannerBlocks      PlannerBlock[]
+  plannerEntries     PlannerEntry[]
+  scheduleItems      ScheduleItem[]
+  alerts             Alert[]
+  hostedRooms        StudyRoom[]         @relation("RoomHost")
+  roomMemberships    StudyRoomMember[]
+  hostedGroups       Group[]             @relation("GroupHost")
+  groupMemberships   GroupMember[]
+  savedResources     SavedResource[]
+  chatMessages       ChatMessage[]
+  generatedTimetable GeneratedTimetable?
+  revisionPlans      RevisionPlan[]
+  quizSets           QuizSet[]
+  userStats          UserStats?
+  userAchievements   UserAchievement[]
+  questProgress      UserQuestProgress[]
+  sentRequests       FriendRequest[]     @relation("Sender")
+  receivedRequests   FriendRequest[]     @relation("Receiver")
+  friendships1       Friendship[]        @relation("User1")
+  friendships2       Friendship[]        @relation("User2")
+  notifications      Notification[]
+
+  @@map("users")
+}
+
+model UserSettings {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  dailyGoalHours    Int      @default(6)
+  dailyGoalSessions Int      @default(8)
+  weeklyTargetHours Int      @default(40)
+  notifications     Boolean  @default(true)
+  reminders         Boolean  @default(true)
+  examAlerts        Boolean  @default(true)
+  weeklyReport      Boolean  @default(false)
+  focusDND          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Subjects
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Subject {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  color     String   @default("#14d6b8")
+  icon      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks       Task[]
+  assignments Assignment[]
+  exams       Exam[]
+  resources   SavedResource[]
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("subjects")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tasks
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Task {
+  id               String       @id @default(cuid())
+  userId           String
+  subjectId        String?
+  subject          String       @default("General")
+  title            String
+  description      String?
+  due              DateTime?
+  priority         TaskPriority @default(medium)
+  progress         Int          @default(0)
+  done             Boolean      @default(false)
+  status           TaskStatus   @default(pending)
+  estimatedMinutes Int?
+  actualMinutes    Int?
+  completedAt      DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectRef Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([userId, due])
+  @@index([userId, status])
+  @@index([userId, createdAt])
+  @@map("tasks")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Assignments
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Assignment {
+  id             String           @id @default(cuid())
+  userId         String
+  subjectId      String?
+  subject        String           @default("General")
+  title          String
+  description    String?
+  assignedDate   DateTime?
+  dueDate        DateTime?
+  status         AssignmentStatus @default(pending)
+  submissionType String?
+  marksTotal     Float?
+  marksScored    Float?
+  notes          String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectRef Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([userId, status])
+  @@index([userId, dueDate])
+  @@map("assignments")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Exams
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Exam {
+  id        String   @id @default(cuid())
+  userId    String
+  subjectId String?
+  subject   String
+  date      DateTime
+  icon      String?  @default("📚")
+  prep      Int      @default(0)
+  chapters  Int      @default(0)
+  done      Int      @default(0)
+  topics    String[] @default([])
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectRef Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([userId, date])
+  @@map("exams")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Notes
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Note {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  body      String   @default("")
+  pinned    Boolean  @default(false)
+  color     String   @default("#14d6b8")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, pinned])
+  @@index([userId, createdAt])
+  @@map("notes")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Focus Sessions
+// ─────────────────────────────────────────────────────────────────────────────
+
+model FocusSession {
+  id              String    @id @default(cuid())
+  userId          String
+  subject         String
+  mode            FocusMode @default(pomodoro)
+  plannedMinutes  Int?
+  mins            Int       @default(0)
+  startedAt       DateTime  @default(now())
+  endedAt         DateTime?
+  pausedSeconds   Int       @default(0)
+  completed       Boolean   @default(false)
+  manuallyStopped Boolean   @default(false)
+  date            DateTime  @default(now()) @db.Date
+  distracted      Boolean   @default(false)
+  distractionCount Int      @default(0)
+  createdAt       DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, date])
+  @@index([userId, createdAt])
+  @@map("focus_sessions")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Planner Blocks (weekly template)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model PlannerBlock {
+  id        String    @id @default(cuid())
+  userId    String
+  day       DayOfWeek
+  time      String
+  subject   String
+  topic     String?   @default("")
+  cls       String?   @default("block-default")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day, time])
+  @@index([userId])
+  @@index([userId, day])
+  @@map("planner_blocks")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Planner Entries (per-date instances)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model PlannerEntry {
+  id          String   @id @default(cuid())
+  userId      String
+  dateKey     String
+  title       String
+  description String?
+  type        String?
+  isCompleted Boolean  @default(false)
+  orderIndex  Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, dateKey])
+  @@map("planner_entries")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Schedule Items
+// ─────────────────────────────────────────────────────────────────────────────
+
+model ScheduleItem {
+  id        String         @id @default(cuid())
+  userId    String
+  time      String
+  subject   String
+  topic     String?        @default("")
+  tag       String?        @default("")
+  status    ScheduleStatus @default(upcoming)
+  day       String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, day])
+  @@map("schedule_items")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Study Rooms
+// ─────────────────────────────────────────────────────────────────────────────
+
+model StudyRoom {
+  id        String     @id @default(cuid())
+  hostId    String
+  name      String
+  subject   String
+  max       Int        @default(10)
+  code      String     @unique
+  status    RoomStatus @default(open)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  host    User              @relation("RoomHost", fields: [hostId], references: [id], onDelete: Cascade)
+  members StudyRoomMember[]
+
+  @@index([hostId])
+  @@map("study_rooms")
+}
+
+model StudyRoomMember {
+  id       String   @id @default(cuid())
+  roomId   String
+  userId   String
+  joinedAt DateTime @default(now())
+
+  room StudyRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@index([roomId])
+  @@index([userId])
+  @@map("study_room_members")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Groups
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Group {
+  id        String   @id @default(cuid())
+  hostId    String
+  name      String
+  icon      String?  @default("👥")
+  avatar    String?  @default("#14d6b8")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  host        User          @relation("GroupHost", fields: [hostId], references: [id], onDelete: Cascade)
+  members     GroupMember[]
+  sharedGoals SharedGoal[]
+
+  @@index([hostId])
+  @@map("groups")
+}
+
+model GroupMember {
+  id       String   @id @default(cuid())
+  groupId  String
+  userId   String
+  joinedAt DateTime @default(now())
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([groupId])
+  @@index([userId])
+  @@map("group_members")
+}
+
+model SharedGoal {
+  id        String   @id @default(cuid())
+  groupId   String
+  title     String
+  subject   String?
+  pct       Int      @default(0)
+  icon      String?  @default("🎯")
+  color     String?  @default("#14d6b8")
+  due       String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId])
+  @@map("shared_goals")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Alerts
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Alert {
+  id        String   @id @default(cuid())
+  userId    String
+  subject   String
+  issue     String
+  delta     String?
+  color     String?  @default("var(--red)")
+  icon      String?  @default("⚠️")
+  action    String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, createdAt])
+  @@map("alerts")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Saved Resources
+// ─────────────────────────────────────────────────────────────────────────────
+
+model SavedResource {
+  id        String       @id @default(cuid())
+  userId    String
+  subjectId String?
+  type      ResourceType
+  title     String
+  url       String
+  thumbnail String?
+  author    String?
+  publisher String?
+  channel   String?
+  snippet   String?
+  meta      Json?
+  createdAt DateTime     @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectRef Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([userId, type])
+  @@map("saved_resources")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AI Chat
+// ─────────────────────────────────────────────────────────────────────────────
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  role      ChatRole
+  content   String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, createdAt])
+  @@map("chat_messages")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Generated Timetable
+// ─────────────────────────────────────────────────────────────────────────────
+
+model GeneratedTimetable {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  grid      Json
+  params    Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("generated_timetables")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Revision Plans
+// ─────────────────────────────────────────────────────────────────────────────
+
+model RevisionPlan {
+  id        String   @id @default(cuid())
+  userId    String
+  examId    String?
+  title     String
+  plan      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("revision_plans")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Quiz Sets
+// ─────────────────────────────────────────────────────────────────────────────
+
+model QuizSet {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  type      QuizType
+  items     Json
+  score     Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("quiz_sets")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Gamification
+// ─────────────────────────────────────────────────────────────────────────────
+
+model UserStats {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  totalXp        Int      @default(0)
+  level          Int      @default(1)
+  coins          Int      @default(0)
+  currentStreak  Int      @default(0)
+  longestStreak  Int      @default(0)
+  lastActiveDate String?
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_stats")
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  title       String
+  description String
+  icon        String   @default("🏆")
+  xpReward    Int      @default(0)
+  coinReward  Int      @default(0)
+  rarity      String   @default("common")
+  createdAt   DateTime @default(now())
+
+  earnedBy UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  earnedAt      DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+  @@map("user_achievements")
+}
+
+model Quest {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  title       String
+  description String
+  type        String   @default("daily")
+  targetValue Int      @default(1)
+  xpReward    Int      @default(25)
+  coinReward  Int      @default(10)
+  icon        String   @default("🎯")
+  createdAt   DateTime @default(now())
+
+  progress UserQuestProgress[]
+
+  @@map("quests")
+}
+
+model UserQuestProgress {
+  id        String    @id @default(cuid())
+  userId    String
+  questId   String
+  periodKey String
+  current   Int       @default(0)
+  claimed   Boolean   @default(false)
+  claimedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quest Quest @relation(fields: [questId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questId, periodKey])
+  @@index([userId, periodKey])
+  @@map("user_quest_progress")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Friends
+// ─────────────────────────────────────────────────────────────────────────────
+
+model FriendRequest {
+  id         String              @id @default(cuid())
+  senderId   String
+  receiverId String
+  status     FriendRequestStatus @default(pending)
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+
+  sender   User @relation("Sender",   fields: [senderId],   references: [id], onDelete: Cascade)
+  receiver User @relation("Receiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, receiverId])
+  @@index([senderId])
+  @@index([receiverId])
+  @@map("friend_requests")
+}
+
+model Friendship {
+  id        String   @id @default(cuid())
+  user1Id   String
+  user2Id   String
+  createdAt DateTime @default(now())
+
+  user1 User @relation("User1", fields: [user1Id], references: [id], onDelete: Cascade)
+  user2 User @relation("User2", fields: [user2Id], references: [id], onDelete: Cascade)
+
+  @@unique([user1Id, user2Id])
+  @@index([user1Id])
+  @@index([user2Id])
+  @@map("friendships")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Notifications
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+
+=========================================================
+2. BACKEND SERVER ENTRY
+File Path: \backend\src\server.js
+=========================================================
+
+/**
+ * src/server.js
+ * HTTP + Socket.io server entry point.
+ */
+require('dotenv').config();
+
+const http           = require('http');
+const app            = require('./app');
+const env            = require('./config/env');
+const prisma         = require('./lib/prisma');
+const { initSocket } = require('./socket');
+
+const PORT = parseInt(env.PORT) || 5000;
+
+const httpServer = http.createServer(app);
+const io         = initSocket(httpServer);
+
+// Make io accessible inside controllers (e.g., room delete → emit room-closed)
+app.set('io', io);
+
+const start = async () => {
+  try {
+    // Test DB connection
+    await prisma.$connect();
+    console.log('✅ PostgreSQL connected via Prisma');
+
+    httpServer.listen(PORT, () => {
+      console.log(`🚀 Smart Study Hub API running on http://localhost:${PORT}`);
+      console.log(`   Environment: ${env.NODE_ENV}`);
+      console.log(`   Socket.io:   enabled`);
+    });
+  } catch (err) {
+    console.error('❌ Failed to start server:', err.message);
+    await prisma.$disconnect();
+    process.exit(1);
+  }
+};
+
+// Graceful shutdown
+const shutdown = async (signal) => {
+  console.log(`\n[${signal}] Shutting down gracefully...`);
+  await prisma.$disconnect();
+  httpServer.close(() => {
+    console.log('✅ Server closed');
+    process.exit(0);
+  });
+};
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT',  () => shutdown('SIGINT'));
+
+start();
+
+
+=========================================================
+3. BACKEND EXPRESS SETUP
+File Path: \backend\src\app.js
+=========================================================
+
+/**
+ * src/app.js
+ * Express app configuration — middleware, routes, error handlers.
+ */
+require('dotenv').config();
+
+const express      = require('express');
+const cors         = require('cors');
+const helmet       = require('helmet');
+const morgan       = require('morgan');
+const cookieParser = require('cookie-parser');
+
+const env = require('./config/env');
+const { globalErrorHandler, notFoundHandler } = require('./middlewares/error.middleware');
+const { generalRateLimiter }                  = require('./middlewares/rateLimiter.middleware');
+const { stripForbiddenFields }                = require('./middlewares/validate.middleware');
+
+// ─── Route imports ───────────────────────────────────────────────────────────
+const authRoutes         = require('./routes/auth.routes');
+const userRoutes         = require('./routes/user.routes');
+const subjectRoutes      = require('./routes/subject.routes');
+const taskRoutes         = require('./routes/task.routes');
+const assignmentRoutes   = require('./routes/assignment.routes');
+const examRoutes         = require('./routes/exam.routes');
+const noteRoutes         = require('./routes/note.routes');
+const focusSessionRoutes = require('./routes/focusSession.routes');
+const plannerRoutes      = require('./routes/planner.routes');
+const scheduleRoutes     = require('./routes/schedule.routes');
+const roomRoutes         = require('./routes/room.routes');
+const groupRoutes        = require('./routes/group.routes');
+const sharedGoalRoutes   = require('./routes/sharedGoal.routes');
+const alertRoutes        = require('./routes/alert.routes');
+const analyticsRoutes    = require('./routes/analytics.routes');
+const resourcesRoutes    = require('./routes/resources.routes');
+const aiRoutes           = require('./routes/ai.routes');
+const timetableRoutes    = require('./routes/timetable.routes');
+const revisionRoutes     = require('./routes/revision.routes');
+const quizRoutes         = require('./routes/quiz.routes');
+const gamificationRoutes = require('./routes/gamification.routes');
+const friendRoutes       = require('./routes/friend.routes');
+const notificationRoutes = require('./routes/notification.routes');
+
+
+const app = express();
+
+// ─── Global Middleware ────────────────────────────────────────────────────────
+app.use(helmet());
+app.use(cors({
+  origin:      env.CORS_ORIGIN,
+  credentials: true,
+  methods:     ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+}));
+app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+app.use(generalRateLimiter);
+
+// ─── Health check ─────────────────────────────────────────────────────────────
+app.get('/health', (_req, res) => {
+  res.json({ success: true, message: 'Smart Study Hub API is running', timestamp: new Date().toISOString() });
+});
+
+// ─── API Routes ───────────────────────────────────────────────────────────────
+app.use('/api/auth',          authRoutes);
+app.use('/api/user',          userRoutes);
+app.use('/api/subjects',      subjectRoutes);
+app.use('/api/tasks',         taskRoutes);
+app.use('/api/assignments',   assignmentRoutes);
+app.use('/api/exams',         examRoutes);
+app.use('/api/notes',         noteRoutes);
+app.use('/api/focus-sessions',focusSessionRoutes);
+app.use('/api/planner',       plannerRoutes);
+app.use('/api/schedule',      scheduleRoutes);
+app.use('/api/rooms',         roomRoutes);
+app.use('/api/groups',        groupRoutes);
+app.use('/api/shared-goals',  sharedGoalRoutes);
+app.use('/api/alerts',        alertRoutes);
+app.use('/api/analytics',     analyticsRoutes);
+app.use('/api/resources',     resourcesRoutes);
+app.use('/api/ai',            aiRoutes);
+app.use('/api/timetable',     timetableRoutes);
+app.use('/api/revision',      revisionRoutes);
+app.use('/api/quiz',          quizRoutes);
+app.use('/api/gamification',  gamificationRoutes);
+app.use('/api/friends',       friendRoutes);
+app.use('/api/notifications', notificationRoutes);
+
+
+// ─── 404 + Error handlers ────────────────────────────────────────────────────
+app.use(notFoundHandler);
+app.use(globalErrorHandler);
+
+module.exports = app;
+
+
+=========================================================
+4. BACKEND SOCKET LOGIC
+File Path: \backend\src\socket\roomHandlers.js
+=========================================================
+
+/**
+ * src/socket/roomHandlers.js
+ * Handles all study room Socket.io events.
+ */
+const prisma = require('../lib/prisma');
+
+const roomHandlers = (io, socket) => {
+  const userId = socket.data.userId;
+
+  /**
+   * join-room: User joins a socket room channel.
+   * Validates DB membership before allowing.
+   */
+  socket.on('join-room', async ({ roomId }) => {
+    try {
+      if (!roomId) return socket.emit('error', { message: 'roomId is required' });
+
+      const isMember = await prisma.studyRoomMember.findUnique({
+        where: { roomId_userId: { roomId, userId } },
+      });
+      if (!isMember) return socket.emit('error', { message: 'Not a member of this room' });
+
+      socket.join(`room:${roomId}`);
+
+      // Broadcast to others in the room
+      socket.to(`room:${roomId}`).emit('member-joined', {
+        userId,
+        roomId,
+        timestamp: new Date().toISOString(),
+      });
+
+      // Send current room state to the joining user
+      const room = await prisma.studyRoom.findUnique({
+        where:   { id: roomId },
+        include: { members: { select: { userId: true } } },
+      });
+      socket.emit('room-updated', { roomId, memberCount: room?.members.length || 0 });
+    } catch (err) {
+      socket.emit('error', { message: 'Failed to join room' });
+    }
+  });
+
+  /**
+   * leave-room: User leaves a socket room channel.
+   */
+  socket.on('leave-room', ({ roomId }) => {
+    socket.leave(`room:${roomId}`);
+    socket.to(`room:${roomId}`).emit('member-left', {
+      userId,
+      roomId,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  /**
+   * start-focus: User starts a focus session in a room.
+   */
+  socket.on('start-focus', ({ roomId, subject, mode }) => {
+    io.to(`room:${roomId}`).emit('focus-started', {
+      userId,
+      roomId,
+      subject,
+      mode: mode || 'Pomodoro',
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  /**
+   * stop-focus: User ends a focus session.
+   */
+  socket.on('stop-focus', ({ roomId, mins }) => {
+    io.to(`room:${roomId}`).emit('focus-ended', {
+      userId,
+      roomId,
+      mins,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  /**
+   * chat-message: Send a message to the room.
+   */
+  socket.on('chat-message', async ({ roomId, text }) => {
+    if (!text || !text.trim()) return socket.emit('error', { message: 'Message cannot be empty' });
+
+    // Validate membership
+    const isMember = await prisma.studyRoomMember.findUnique({
+      where: { roomId_userId: { roomId, userId } },
+    });
+    if (!isMember) return socket.emit('error', { message: 'Not a member of this room' });
+
+    io.to(`room:${roomId}`).emit('new-message', {
+      roomId,
+      userId,
+      text:      text.trim(),
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  /**
+   * Auto-leave all rooms on disconnect.
+   */
+  socket.on('disconnect', () => {
+    // Notify all rooms the socket was in
+    const rooms = [...socket.rooms].filter((r) => r.startsWith('room:'));
+    rooms.forEach((r) => {
+      const roomId = r.replace('room:', '');
+      socket.to(r).emit('member-left', {
+        userId,
+        roomId,
+        timestamp: new Date().toISOString(),
+        reason:    'disconnect',
+      });
+    });
+  });
+};
+
+module.exports = { roomHandlers };
+
+
+=========================================================
+5. BACKEND CONTROLLER (Tasks)
+File Path: \backend\src\controllers\task.controller.js
+=========================================================
+
+/**
+ * src/controllers/task.controller.js
+ */
+const taskService                       = require('../services/task.service');
+const { successResponse, paginatedResponse } = require('../utils/response');
+const asyncHandler                      = require('../utils/asyncHandler');
+
+const list = asyncHandler(async (req, res) => {
+  const { tasks, page, limit, total } = await taskService.listTasks(req.user.id, req.query);
+  return paginatedResponse(res, { data: tasks, page, limit, total });
+});
+
+const create = asyncHandler(async (req, res) => {
+  const task = await taskService.createTask(req.user.id, req.body);
+  return successResponse(res, { message: 'Task created successfully', data: task, statusCode: 201 });
+});
+
+const get = asyncHandler(async (req, res) => {
+  const task = await taskService.getTask(req.user.id, req.params.id);
+  return successResponse(res, { data: task });
+});
+
+const update = asyncHandler(async (req, res) => {
+  const task = await taskService.updateTask(req.user.id, req.params.id, req.body);
+  return successResponse(res, { message: 'Task updated', data: task });
+});
+
+const toggle = asyncHandler(async (req, res) => {
+  const task = await taskService.toggleTask(req.user.id, req.params.id);
+  return successResponse(res, { message: 'Task toggled', data: task });
+});
+
+const remove = asyncHandler(async (req, res) => {
+  await taskService.deleteTask(req.user.id, req.params.id);
+  return successResponse(res, { message: 'Task deleted' });
+});
+
+module.exports = { list, create, get, update, toggle, remove };
+
+
+=========================================================
+6. FRONTEND ENTRY POINT
+File Path: \project 1\src\App.jsx
+=========================================================
+
+import { useState, useEffect, useRef } from 'react'
+import './App.css'
+import LoginPage from './LoginPage'
+import Dashboard from './Dashboard'
+import { AuthProvider, useAuth } from './context/AuthContext'
+import { AppProvider } from './context/AppContext'
+
+/* =========================================================
+   PARTICLE CANVAS
+   ========================================================= */
+function ParticleCanvas() {
+  const canvasRef = useRef(null)
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const ctx = canvas.getContext('2d')
+    let W, H, particles = [], raf
+
+    const resize = () => {
+      W = canvas.width = window.innerWidth
+      H = canvas.height = window.innerHeight
+    }
+
+    class Particle {
+      constructor() { this.reset() }
+      reset() {
+        this.x = Math.random() * W; this.y = Math.random() * H
+        this.r = Math.random() * 1.5 + 0.4
+        this.vx = (Math.random() - 0.5) * 0.25; this.vy = (Math.random() - 0.5) * 0.25
+        this.alpha = Math.random() * 0.5 + 0.1
+        this.color = Math.random() > 0.5 ? '#14d6b8' : '#39ff9a'
+      }
+      update() {
+        this.x += this.vx; this.y += this.vy
+        if (this.x < 0 || this.x > W || this.y < 0 || this.y > H) this.reset()
+      }
+      draw() {
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2)
+        ctx.fillStyle = this.color; ctx.globalAlpha = this.alpha; ctx.fill(); ctx.globalAlpha = 1
+      }
+    }
+
+    const drawConnections = () => {
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = particles[i].x - particles[j].x, dy = particles[i].y - particles[j].y
+          const dist = Math.sqrt(dx * dx + dy * dy)
+          if (dist < 100) {
+            ctx.beginPath(); ctx.moveTo(particles[i].x, particles[i].y); ctx.lineTo(particles[j].x, particles[j].y)
+            ctx.strokeStyle = '#14d6b8'; ctx.globalAlpha = (1 - dist / 100) * 0.08
+            ctx.lineWidth = 0.5; ctx.stroke(); ctx.globalAlpha = 1
+          }
+        }
+      }
+    }
+
+    const loop = () => {
+      ctx.clearRect(0, 0, W, H)
+      particles.forEach(p => { p.update(); p.draw() })
+      drawConnections()
+      raf = requestAnimationFrame(loop)
+    }
+
+    resize()
+    particles = Array.from({ length: 100 }, () => new Particle())
+    loop()
+    window.addEventListener('resize', resize)
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize) }
+  }, [])
+
+  return <canvas ref={canvasRef} className="particles-canvas" />
+}
+
+/* =========================================================
+   NAVBAR
+   ========================================================= */
+function Navbar({ onNavigate }) {
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  return (
+    <nav className={`navbar${scrolled ? ' scrolled' : ''}`}>
+      <div className="nav-inner">
+        <div className="nav-logo">
+          <span className="logo-icon">⬡</span>
+          <span className="logo-text">Smart<span className="logo-accent">Study</span>Hub</span>
+        </div>
+        <div className="nav-actions">
+          <button className="btn-login" onClick={() => onNavigate('login')}>Login</button>
+          <a href="#signup" className="btn-nav">Get Started</a>
+        </div>
+      </div>
+    </nav>
+  )
+}
+
+/* =========================================================
+   HERO
+   ========================================================= */
+function Hero() {
+  const [activeChip, setActiveChip] = useState('Math')
+  const chips = [
+    { label: 'Math', emoji: '📘' }, { label: 'Physics', emoji: '⚛️' },
+    { label: 'Chem', emoji: '🧪' }, { label: 'Bio', emoji: '🧬' },
+  ]
+  return (
+    <section className="hero" id="home">
+      <div className="glow-orb orb1" />
+      <div className="glow-orb orb2" />
+      <div className="container">
+        {/* Left content */}
+        <div className="hero-badge reveal">
+          <span className="badge-dot" />
+          Now in Beta &mdash; Join 12,000+ Students
+        </div>
+        <h1 className="hero-title reveal">
+          Your Study Life,<br />
+          <span className="gradient-text">Finally in Sync.</span>
+        </h1>
+        <p className="hero-sub reveal">
+          Manage tasks, exams, study sessions, and progress in one intelligent space &mdash; built for focused, ambitious students.
+        </p>
+        <div className="hero-ctas reveal">
+          <a href="#signup" className="btn-primary">Create My Study Space</a>
+          <a href="#features" className="btn-ghost">View Demo <span className="btn-arrow">→</span></a>
+        </div>
+
+        {/* Dashboard card */}
+        <div className="hero-dashboard reveal">
+          <div className="dash-header">
+            <span className="dash-dot dot-red" /><span className="dash-dot dot-yellow" /><span className="dash-dot dot-green" />
+            <span className="dash-title">StudyOS Dashboard</span>
+            <span className="dash-live"><span className="live-dot" />Live</span>
+          </div>
+          <div className="dash-grid">
+            <div className="dash-stat">
+              <span className="stat-label">Today's Focus</span>
+              <span className="stat-val c-teal">4h 20m</span>
+              <div className="stat-bar"><div className="stat-fill fill-teal" style={{ width: '72%' }} /></div>
+            </div>
+            <div className="dash-stat">
+              <span className="stat-label">Tasks Done</span>
+              <span className="stat-val c-green">8 / 11</span>
+              <div className="stat-bar"><div className="stat-fill fill-green" style={{ width: '73%' }} /></div>
+            </div>
+            <div className="dash-stat">
+              <span className="stat-label">Streak</span>
+              <span className="stat-val c-gold">🔥 14 days</span>
+            </div>
+            <div className="dash-stat">
+              <span className="stat-label">Next Exam</span>
+              <span className="stat-val">3 days</span>
+            </div>
+          </div>
+          <div className="dash-chips">
+            {chips.map(c => (
+              <button key={c.label} className={`chip${activeChip === c.label ? ' active' : ''}`} onClick={() => setActiveChip(c.label)}>
+                {c.label} <span>{c.emoji}</span>
+              </button>
+            ))}
+          </div>
+          <div className="dash-tasks">
+            <div className="task-row done"><span className="task-check">✓</span> Revise Kinematics</div>
+            <div className="task-row done"><span className="task-check">✓</span> Practice Integration</div>
+            <div className="task-row"><span className="task-check pending">○</span> Mock Test – Organic Chemistry</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* =========================================================
+   SIGNUP FORM
+   ========================================================= */
+function SignupSection({ onNavigate }) {
+  return (
+    <section className="signup-sec" id="signup">
+      <div className="container">
+        <div className="form-card reveal">
+          <div className="form-head">
+            <h2>Start Your Study Journey</h2>
+            <p>Set up in 30 seconds. No credit card needed.</p>
+          </div>
+          <div className="form-body" style={{ gap: 0 }}>
+            <p style={{ color: 'var(--text2)', fontSize: 14, marginBottom: 20 }}>
+              Join thousands of students already using Smart Study Hub to ace their goals.
+            </p>
+            <button
+              type="button"
+              className="btn-submit"
+              onClick={() => onNavigate('login')}
+            >
+              <span>Create My Study Space</span>
+              <span className="btn-arrow">→</span>
+            </button>
+            <p style={{ textAlign: 'center', color: 'var(--text3)', fontSize: 13, marginTop: 14 }}>
+              Already have an account?{' '}
+              <button
+                type="button"
+                style={{ background: 'none', border: 'none', color: 'var(--teal)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 }}
+                onClick={() => onNavigate('login')}
+              >Login</button>
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* =========================================================
+   WORKFLOW SECTION
+   ========================================================= */
+const steps = [
+  { num: '01', icon: '📚', title: 'Organize Subjects', desc: 'Create subject spaces with topics, notes, and resources — all structured the way your mind works.' },
+  { num: '02', icon: '📝', title: 'Add Tasks & Deadlines', desc: 'Set assignments, revisions, and exam dates. Smart reminders keep you on track automatically.' },
+  { num: '03', icon: '⏱️', title: 'Plan Study Blocks', desc: 'AI-assisted timetable builds your day around your energy, free time, and priority subjects.' },
+  { num: '04', icon: '📈', title: 'Track Daily Progress', desc: 'Visual analytics show streaks, subject balance, weak zones, and improvement velocity.' },
+]
+
+function WorkflowSection() {
+  return (
+    <section className="workflow-sec" id="workflow">
+      <div className="container">
+        <div className="sec-label reveal">How It Works</div>
+        <h2 className="sec-title reveal">Build Your <span className="gradient-text">Study Flow</span></h2>
+        <p className="sec-sub reveal">Four simple steps to transform how you study.</p>
+        <div className="workflow-steps">
+          {steps.map(s => (
+            <div key={s.num} className="wf-step reveal">
+              <div className="step-num">{s.num}</div>
+              <span className="step-icon">{s.icon}</span>
+              <h3>{s.title}</h3>
+              <p>{s.desc}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* =========================================================
+   FEATURES
+   ========================================================= */
+const features = [
+  { icon: '🗓️', title: 'Smart Timetable', desc: 'Auto-generated schedules that adapt to your exam dates and study load.' },
+  { icon: '✅', title: 'Assignment Manager', desc: 'Never miss a deadline. Track every task across all subjects in one view.' },
+  { icon: '🎯', title: 'Focus Mode', desc: 'Distraction-free Pomodoro sessions with ambient sounds and session analytics.' },
+  { icon: '📊', title: 'Progress Analytics', desc: 'See exactly how your study hours translate to subject mastery over time.' },
+]
+
+function FeaturesSection() {
+  return (
+    <section className="features-sec" id="features">
+      <div className="container">
+        <div className="sec-label reveal">Core Features</div>
+        <h2 className="sec-title reveal">Built for <span className="gradient-text">Focus</span></h2>
+        <div className="features-grid">
+          {features.map(f => (
+            <div key={f.title} className="feat-card reveal">
+              <span className="feat-icon">{f.icon}</span>
+              <h3>{f.title}</h3>
+              <p>{f.desc}</p>
+              <div className="card-glow" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* =========================================================
+   INTELLIGENCE
+   ========================================================= */
+function IntelligenceSection() {
+  return (
+    <section className="intel-sec" id="intelligence">
+      <div className="container">
+        <div className="intel-layout">
+          <div className="intel-text">
+            <div className="sec-label reveal">AI-Powered</div>
+            <h2 className="sec-title reveal">Study Smarter with <span className="gradient-text">Intelligence</span></h2>
+            <ul className="intel-points">
+              {[
+                ['Adaptive Scheduling', 'your plan updates as your life does'],
+                ['Missed-Task Recovery', 'skipped session? AI reschedules it'],
+                ['Personalized Study Flow', 'learns your peak focus hours'],
+                ['Next-Best Action', 'always know exactly what to study next'],
+              ].map(([title, sub]) => (
+                <li key={title} className="reveal">
+                  <span className="intel-dot" />
+                  <span><strong>{title}</strong> — {sub}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="intel-card reveal">
+            <div className="ai-badge">⚡ AI Insight</div>
+            <div className="intel-rec">
+              <span className="rec-icon">🧠</span>
+              <div>
+                <p className="rec-title">Suggested Next Session</p>
+                <p className="rec-sub">Organic Chemistry — Chapter 7</p>
+                <p className="rec-reason">You haven't revised this in 5 days and your exam is in 3.</p>
+              </div>
+            </div>
+            <div className="intel-metrics">
+              <div className="metric"><span className="m-label">Weak Zone</span><span className="m-val c-red">Thermodynamics</span></div>
+              <div className="metric"><span className="m-label">Best Day</span><span className="m-val">Tuesday</span></div>
+              <div className="metric"><span className="m-label">Peak Time</span><span className="m-val c-teal">9–11 AM</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* =========================================================
+   TAILORED
+   ========================================================= */
+function TailoredSection() {
+  return (
+    <section className="tailored-sec" id="tailored">
+      <div className="container">
+        <div className="sec-label reveal">For Every Student</div>
+        <h2 className="sec-title reveal">Tailored <span className="gradient-text">To You</span></h2>
+        <div className="tailored-grid">
+          <div className="t-card reveal">
+            <span className="t-icon">🏫</span>
+            <h3>School Students</h3>
+            <p>Class schedules, homework tracker, and exam prep built for grades 6–12.</p>
+            <span className="t-tag">Class 6 – 12</span>
+          </div>
+          <div className="t-card featured reveal">
+            <span className="t-icon">🎓</span>
+            <h3>College Students</h3>
+            <p>Semester planner, project deadlines, and GPA-focused study analytics.</p>
+            <span className="t-tag teal">Most Popular</span>
+          </div>
+          <div className="t-card reveal">
+            <span className="t-icon">🏆</span>
+            <h3>Exam Aspirants</h3>
+            <p>JEE, NEET, UPSC — goal-driven study plans with mock test integration.</p>
+            <span className="t-tag">Competitive</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* =========================================================
+   TESTIMONIALS
+   ========================================================= */
+const testimonials = [
+  {
+    initials: 'AS', name: 'Aarav Sharma', role: 'JEE Aspirant, Delhi',
+    text: '"Smart Study Hub completely changed how I prepare. I went from scattered notes and missed deadlines to a clear, focused plan every single day. My JEE score improved by 40 percentile in 2 months."',
+  },
+  {
+    initials: 'PK', name: 'Priya Krishnamurthy', role: 'B.Tech 2nd Year, Bangalore',
+    text: '"The AI timetable feature is insane. It automatically adjusted my schedule when I fell sick for 3 days and helped me recover everything before my semester exams. This feels like having a personal mentor."',
+  },
+]
+
+function TestimonialsSection() {
+  return (
+    <section className="testi-sec" id="testimonials">
+      <div className="container">
+        <div className="sec-label reveal">Student Stories</div>
+        <h2 className="sec-title reveal">Real <span className="gradient-text">Results</span></h2>
+        <div className="testi-grid">
+          {testimonials.map(t => (
+            <div key={t.name} className="testi-card reveal">
+              <div className="stars">★★★★★</div>
+              <p className="testi-text">{t.text}</p>
+              <div className="testi-author">
+                <div className="avatar">{t.initials}</div>
+                <div>
+                  <div className="author-name">{t.name}</div>
+                  <div className="author-role">{t.role}</div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* =========================================================
+   FINAL CTA
+   ========================================================= */
+function FinalCTA() {
+  return (
+    <section className="cta-sec">
+      <div className="container">
+        <div className="cta-card reveal">
+          <div className="cta-orb" />
+          <h2>Ready to Build Your<br /><span className="gradient-text">Perfect Study System?</span></h2>
+          <p>Join thousands of students who study smarter, not harder.</p>
+          <a href="#signup" className="btn-primary">Create My Study Space — It's Free</a>
+          <p className="cta-note">No credit card. No setup fees. Just results.</p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* =========================================================
+   FOOTER
+   ========================================================= */
+function Footer() {
+  return (
+    <footer className="footer">
+      <div className="container">
+        <div className="footer-top">
+          <div className="footer-brand">
+            <div className="nav-logo">
+              <span className="logo-icon">⬡</span>
+              <span className="logo-text">Smart<span className="logo-accent">Study</span>Hub</span>
+            </div>
+            <p>Your study life, finally in sync.</p>
+          </div>
+          <div className="footer-links">
+            <div className="footer-col">
+              <h4>Product</h4>
+              <a href="#features">Features</a>
+              <a href="#workflow">How It Works</a>
+              <a href="#intelligence">AI Engine</a>
+              <a href="#signup">Get Started</a>
+            </div>
+            <div className="footer-col">
+              <h4>Students</h4>
+              <a href="#tailored">School</a>
+              <a href="#tailored">College</a>
+              <a href="#tailored">Competitive</a>
+            </div>
+            <div className="footer-col">
+              <h4>Connect</h4>
+              <a href="#">Twitter / X</a>
+              <a href="#">Instagram</a>
+              <a href="#">Discord</a>
+              <a href="#">LinkedIn</a>
+            </div>
+          </div>
+        </div>
+        <div className="footer-bottom">
+          <p>© 2025 Smart Study Hub. Built with 🧠 for ambitious students.</p>
+          <div className="footer-legal">
+            <a href="#">Privacy</a>
+            <a href="#">Terms</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  )
+}
+
+/* =========================================================
+   SCROLL REVEAL HOOK
+   Robust version: works with React StrictMode double-mount.
+   ========================================================= */
+function useScrollReveal() {
+  useEffect(() => {
+    let observer
+    // rAF ensures the DOM is fully painted before we query
+    const raf = requestAnimationFrame(() => {
+      const els = document.querySelectorAll('.reveal')
+      observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible')
+            observer.unobserve(entry.target)
+          }
+        })
+      }, { threshold: 0.05, rootMargin: '0px 0px -20px 0px' })
+      els.forEach(el => observer.observe(el))
+    })
+    return () => {
+      cancelAnimationFrame(raf)
+      observer?.disconnect()
+    }
+  }, [])
+}
+
+
+/* =========================================================
+   LANDING PAGE — own component so useScrollReveal runs
+   only after these elements are actually in the DOM.
+   ========================================================= */
+function LandingPage({ onNavigate }) {
+  useScrollReveal()
+  return (
+    <>
+      <ParticleCanvas />
+      <Navbar onNavigate={onNavigate} />
+      <Hero />
+      <SignupSection onNavigate={onNavigate} />
+      <WorkflowSection />
+      <FeaturesSection />
+      <IntelligenceSection />
+      <TailoredSection />
+      <TestimonialsSection />
+      <FinalCTA />
+      <Footer />
+    </>
+  )
+}
+
+/* =========================================================
+   APP ROOT — inner component (must be inside AuthProvider)
+   ========================================================= */
+function AppInner() {
+  const { isLoggedIn, authLoading, logout } = useAuth()
+  const [page, setPage] = useState('home')
+
+  // Auto-navigate to dashboard when user is already authenticated
+  useEffect(() => {
+    if (!authLoading && isLoggedIn && page === 'home') {
+      setPage('dashboard')
+    }
+  }, [isLoggedIn, authLoading])
+
+  const navigate = (p) => { setPage(p); window.scrollTo(0, 0) }
+
+  const handleLogout = async () => {
+    await logout()
+    setPage('home')
+  }
+
+  // Show brief spinner while checking session on page load
+  if (authLoading) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0d1224' }}>
+        <span style={{ width: 40, height: 40, border: '3px solid rgba(20,214,184,.2)', borderTop: '3px solid #14d6b8', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.8s linear infinite' }} />
+        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      </div>
+    )
+  }
+
+  if (page === 'login')     return <LoginPage  onNavigate={navigate} />
+  if (page === 'dashboard') return <Dashboard   onNavigate={navigate} onLogout={handleLogout} />
+
+  return <LandingPage onNavigate={navigate} />
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppProvider>
+        <AppInner />
+      </AppProvider>
+    </AuthProvider>
+  )
+}
+
+
+=========================================================
+7. FRONTEND API LAYER
+File Path: \project 1\src\services\api.js
+=========================================================
+
+/**
+ * api.js — Base fetch wrapper + all module helpers for the Smart Study Hub backend.
+ *
+ * Purpose: centralise every backend call so AppContext, AuthContext, and pages
+ * never hard-code fetch() calls directly.
+ *
+ * Usage:
+ *   import { tasksAPI, examsAPI, focusAPI } from './api'
+ *   const { data } = await tasksAPI.list()
+ */
+
+const BASE = import.meta.env.VITE_API_URL || '/api';
+
+// ─── Token store (in-memory for security) ────────────────────────────────────
+let _accessToken = null;
+export const setAccessToken = (t) => { _accessToken = t; };
+export const getAccessToken = () => _accessToken;
+export const clearAccessToken = () => { _accessToken = null; };
+
+// ─── Core fetch wrapper ───────────────────────────────────────────────────────
+async function request(method, path, body, retried = false) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (_accessToken) headers['Authorization'] = `Bearer ${_accessToken}`;
+
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers,
+    credentials: 'include',          // send httpOnly refreshToken cookie
+    body: body != null ? JSON.stringify(body) : undefined,
+  });
+
+  // Auto-refresh on 401 (token expired) — only once, and never for auth routes
+  const isAuthRoute = path.startsWith('/auth/');
+  if (res.status === 401 && !retried && !isAuthRoute) {
+    try {
+      const refreshRes = await fetch(`${BASE}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (refreshRes.ok) {
+        const refreshJson = await refreshRes.json();
+        const newToken = refreshJson?.data?.accessToken;
+        if (newToken) {
+          setAccessToken(newToken);
+          return request(method, path, body, true);
+        }
+      }
+    } catch { /* fall through */ }
+  }
+
+  const json = await res.json().catch(() => ({ success: false, message: res.statusText }));
+
+  if (!res.ok) {
+    const e = new Error(json.message || `API ${res.status}`);
+    e.status = res.status;
+    e.data   = json;
+    throw e;
+  }
+
+  return json;
+}
+
+const api = {
+  get:    (path)        => request('GET',    path),
+  post:   (path, body)  => request('POST',   path, body),
+  put:    (path, body)  => request('PUT',    path, body),
+  patch:  (path, body)  => request('PATCH',  path, body),
+  delete: (path)        => request('DELETE', path),
+};
+
+export default api;
+
+// ─── Health check ─────────────────────────────────────────────────────────────
+export async function checkBackend() {
+  try {
+    const r = await fetch(`${BASE.replace('/api', '')}/health`, {
+      signal: AbortSignal.timeout(4000),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
+// ─── Auth ─────────────────────────────────────────────────────────────────────
+export const authAPI = {
+  register: (data)  => api.post('/auth/register', data),
+  login:    (data)  => api.post('/auth/login',    data),
+  logout:   ()      => api.post('/auth/logout'),
+  refresh:  ()      => api.post('/auth/refresh'),
+};
+
+// ─── User / Profile ───────────────────────────────────────────────────────────
+export const userAPI = {
+  getMe:          ()     => api.get('/user/me'),
+  updateMe:       (data) => api.patch('/user/me', data),
+  getSettings:    ()     => api.get('/user/settings'),
+  updateSettings: (data) => api.patch('/user/settings', data),
+};
+
+// ─── Subjects ─────────────────────────────────────────────────────────────────
+export const subjectsAPI = {
+  list:   ()           => api.get('/subjects'),
+  create: (data)       => api.post('/subjects', data),
+  update: (id, data)   => api.patch(`/subjects/${id}`, data),
+  remove: (id)         => api.delete(`/subjects/${id}`),
+};
+
+// ─── Tasks ────────────────────────────────────────────────────────────────────
+export const tasksAPI = {
+  list:   (params = '') => api.get(`/tasks${params}`),
+  create: (data)        => api.post('/tasks', data),
+  update: (id, data)    => api.patch(`/tasks/${id}`, data),
+  toggle: (id)          => api.patch(`/tasks/${id}/toggle`),
+  remove: (id)          => api.delete(`/tasks/${id}`),
+};
+
+// ─── Assignments ─────────────────────────────────────────────────────────────
+export const assignmentsAPI = {
+  list:   (params = '') => api.get(`/assignments${params}`),
+  create: (data)        => api.post('/assignments', data),
+  update: (id, data)    => api.patch(`/assignments/${id}`, data),
+  remove: (id)          => api.delete(`/assignments/${id}`),
+};
+
+// ─── Exams ────────────────────────────────────────────────────────────────────
+export const examsAPI = {
+  list:   ()          => api.get('/exams'),
+  create: (data)      => api.post('/exams', data),
+  update: (id, data)  => api.patch(`/exams/${id}`, data),
+  remove: (id)        => api.delete(`/exams/${id}`),
+};
+
+// ─── Notes ────────────────────────────────────────────────────────────────────
+export const notesAPI = {
+  list:      (params = '') => api.get(`/notes${params}`),
+  create:    (data)        => api.post('/notes', data),
+  update:    (id, data)    => api.patch(`/notes/${id}`, data),
+  pin:       (id)          => api.patch(`/notes/${id}/pin`),
+  remove:    (id)          => api.delete(`/notes/${id}`),
+};
+
+// ─── Focus Sessions ───────────────────────────────────────────────────────────
+export const focusAPI = {
+  list:     (params = '') => api.get(`/focus-sessions${params}`),
+  create:   (data)        => api.post('/focus-sessions', data),
+  start:    (data)        => api.post('/focus-sessions/start', data),
+  stop:     (id, data)    => api.post(`/focus-sessions/${id}/stop`, data),
+  complete: (id)          => api.post(`/focus-sessions/${id}/complete`),
+  stats:    ()            => api.get('/focus-sessions/stats'),
+  weekly:   ()            => api.get('/focus-sessions/weekly'),
+  remove:   (id)          => api.delete(`/focus-sessions/${id}`),
+};
+
+// ─── Planner ──────────────────────────────────────────────────────────────────
+export const plannerAPI = {
+  getBlocks:   ()          => api.get('/planner'),
+  addBlock:    (data)      => api.post('/planner/blocks', data),
+  updateBlock: (id, data)  => api.patch(`/planner/blocks/${id}`, data),
+  removeBlock: (id)        => api.delete(`/planner/blocks/${id}`),
+};
+
+// ─── Schedule ─────────────────────────────────────────────────────────────────
+export const scheduleAPI = {
+  list:   ()          => api.get('/schedule'),
+  create: (data)      => api.post('/schedule', data),
+  update: (id, data)  => api.patch(`/schedule/${id}`, data),
+  remove: (id)        => api.delete(`/schedule/${id}`),
+};
+
+// ─── Analytics ────────────────────────────────────────────────────────────────
+export const analyticsAPI = {
+  weekly:         () => api.get('/analytics/weekly'),
+  subjects:       () => api.get('/analytics/subjects'),
+  streak:         () => api.get('/analytics/streak'),
+  heatmap:        () => api.get('/analytics/heatmap'),
+  completionRate: () => api.get('/analytics/completion-rate'),
+};
+
+// ─── Gamification ─────────────────────────────────────────────────────────────
+export const gamAPI = {
+  summary:      ()       => api.get('/gamification/summary'),
+  stats:        ()       => api.get('/gamification/stats'),
+  achievements: ()       => api.get('/gamification/achievements'),
+  dailyQuests:  ()       => api.get('/gamification/quests/daily'),
+  weeklyQuests: ()       => api.get('/gamification/quests/weekly'),
+  claimQuest:   (questId) => api.post(`/gamification/quests/${questId}/claim`),
+};
+
+// ─── Friends ──────────────────────────────────────────────────────────────────
+export const friendsAPI = {
+  list:         ()    => api.get('/friends'),
+  listRequests: ()    => api.get('/friends/requests'),
+  sendRequest:  (data) => api.post('/friends/request', data),
+  accept:       (id)  => api.patch(`/friends/requests/${id}/accept`),
+  reject:       (id)  => api.delete(`/friends/requests/${id}`),
+  remove:       (id)  => api.delete(`/friends/${id}`),
+};
+
+// ─── Notifications ────────────────────────────────────────────────────────────
+export const notifAPI = {
+  list:       ()   => api.get('/notifications'),
+  markRead:   (id) => api.patch(`/notifications/${id}/read`),
+  markAllRead: ()  => api.patch('/notifications/read-all'),
+  remove:     (id) => api.delete(`/notifications/${id}`),
+};
+
+// ─── Resources ────────────────────────────────────────────────────────────────
+export const resourcesAPI = {
+  list:   ()      => api.get('/resources/saved'),
+  save:   (data)  => api.post('/resources/save', data),
+  remove: (id)    => api.delete(`/resources/saved/${id}`),
+};
+
+// ─── Revision ─────────────────────────────────────────────────────────────────
+export const revisionAPI = {
+  generate: (data)      => api.post('/revision/generate', data),
+  savePlan: (data)      => api.post('/revision/plans', data),
+  listPlans: ()         => api.get('/revision/plans'),
+  update:   (id, data)  => api.put(`/revision/plans/${id}`, data),
+  remove:   (id)        => api.delete(`/revision/plans/${id}`),
+};
+
+// ─── Study Rooms ──────────────────────────────────────────────────────────────
+export const roomsAPI = {
+  list:   ()      => api.get('/rooms'),
+  create: (data)  => api.post('/rooms', data),
+  get:    (id)    => api.get(`/rooms/${id}`),
+  join:   (code)  => api.post('/rooms/join', { code }),
+  leave:  (id)    => api.post(`/rooms/${id}/leave`),
+  members:(id)    => api.get(`/rooms/${id}/members`),
+  remove: (id)    => api.delete(`/rooms/${id}`),
+};
+
+// ─── Groups ───────────────────────────────────────────────────────────────────
+export const groupsAPI = {
+  list:   ()      => api.get('/groups'),
+  create: (data)  => api.post('/groups', data),
+  remove: (id)    => api.delete(`/groups/${id}`),
+};
+
+// ─── Shared Goals ─────────────────────────────────────────────────────────────
+export const sharedGoalsAPI = {
+  list:           ()           => api.get('/shared-goals'),
+  create:         (data)       => api.post('/shared-goals', data),
+  updateProgress: (id, pct)    => api.patch(`/shared-goals/${id}`, { pct }),
+  remove:         (id)         => api.delete(`/shared-goals/${id}`),
+};
+
+// ─── Alerts ───────────────────────────────────────────────────────────────────
+export const alertsAPI = {
+  list:    () => api.get('/alerts'),
+  dismiss: (id) => api.delete(`/alerts/${id}`),
+};
+
+
+=========================================================
+8. FRONTEND CONTEXT (State Engine)
+File Path: \project 1\src\context\AppContext.jsx
+=========================================================
+
+/**
+ * AppContext.jsx — API-backed state management for Smart Study Hub.
+ *
+ * ► localStorage is GONE. All data is fetched from / persisted to the backend.
+ * ► All exported function signatures are UNCHANGED so no page component breaks.
+ * ► On mount: loads all user data from the backend (requires valid access token).
+ * ► Each mutation calls the backend first, then updates local state optimistically.
+ */
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { useAuth } from './AuthContext';
+import {
+  tasksAPI, examsAPI, notesAPI, focusAPI, plannerAPI, scheduleAPI,
+  subjectsAPI, gamAPI, roomsAPI, groupsAPI, sharedGoalsAPI,
+  resourcesAPI, userAPI, revisionAPI,
+} from '../services/api';
+import { computeBaseCoins } from './gamificationUtils';
+
+/* ─── Pure helpers (no dependency on storage) ─────────────────────────────── */
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const fmtTime  = () => new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+const uid      = (p = 'id') => `${p}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+export const computeDays    = (dateStr) => {
+  const target = new Date(dateStr);
+  const today  = new Date(); today.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.round((target - today) / 86_400_000));
+};
+export const computeUrgency = (days) => days <= 3 ? 'urgent' : days <= 10 ? 'medium' : 'low';
+
+/* ─── Streak helpers (exported for Dashboard) ─────────────────────────────── */
+export const computeStreak = (sessions = []) => {
+  if (sessions.length === 0) return 0;
+  const studiedDates = new Set(sessions.map(s => s.date?.slice(0, 10)));
+  const today  = new Date(); today.setHours(0, 0, 0, 0);
+  const todayS = today.toISOString().slice(0, 10);
+  const yest   = new Date(today); yest.setDate(yest.getDate() - 1);
+  const yesterS = yest.toISOString().slice(0, 10);
+  if (!studiedDates.has(todayS) && !studiedDates.has(yesterS)) return 0;
+  const start = studiedDates.has(todayS) ? new Date(today) : new Date(yest);
+  let streak = 0;
+  const check = new Date(start);
+  while (studiedDates.has(check.toISOString().slice(0, 10))) {
+    streak++;
+    check.setDate(check.getDate() - 1);
+  }
+  return streak;
+};
+
+export const computeBestStreak = (sessions = []) => {
+  if (sessions.length === 0) return 0;
+  const dates = [...new Set(sessions.map(s => s.date?.slice(0, 10)))].sort();
+  if (dates.length === 0) return 0;
+  let best = 1, curr = 1;
+  for (let i = 1; i < dates.length; i++) {
+    const diff = (new Date(dates[i]) - new Date(dates[i - 1])) / 86_400_000;
+    if (diff === 1) { curr++; best = Math.max(best, curr); }
+    else curr = 1;
+  }
+  return best;
+};
+
+/* ─── localStorage helper for monthly plans (local-only until backend endpoint added) ── */
+const MONTHLY_PLANS_KEY = 'ssh_monthly_plans';
+const loadMonthlyPlans = () => {
+  try { return JSON.parse(localStorage.getItem(MONTHLY_PLANS_KEY) || '[]'); } catch { return []; }
+};
+const saveMonthlyPlans = (plans) => {
+  try { localStorage.setItem(MONTHLY_PLANS_KEY, JSON.stringify(plans)); } catch { /* quota */ }
+};
+
+/* ─── Empty initial state (never written to localStorage) ─────────────────── */
+const EMPTY = {
+  user:          { name: '', role: '', goal: '', avatar: '?', gmail: '', phone: '', level: '' },
+  subjects:      [],
+  tasks:         [],
+  schedule:      [],
+  planner:       { Mon: [], Tue: [], Wed: [], Thu: [], Fri: [], Sat: [], Sun: [] },
+  monthlyPlans:  [],   // exact-date entries — local only, future: backend /planner/monthly
+  exams:         [],
+  notes:         [],
+  focusSessions: [],
+  studyRooms:    [],
+  groups:        [],
+  sharedGoals:   [],
+  alerts:        [],
+  savedResources: [],
+  gamification: {
+    bonusXP: 0, bonusCoins: 0, spentCoins: 0,
+    achievementsEarned: [], dailyQuestsClaimed: [],
+    weeklyClaimed: [], purchasedRewards: [], equippedBadge: null,
+    totalXp: 0, level: 1, coins: 0, streak: 0, achievements: [], dailyQuests: [], weeklyQuests: [],
+  },
+  settings: {
+    dailyGoalHours: 6, dailyGoalSessions: 8, weeklyTargetHours: 40,
+    notifications: true, reminders: true, examAlerts: true, weeklyReport: false, focusDND: true,
+  },
+};
+
+/* ─── Decorate exam with computed days/urgency ───────────────────────────── */
+const decorateExam = (e) => ({
+  ...e,
+  date:    e.date ? new Date(e.date).toISOString().slice(0, 10) : e.date,
+  days:    computeDays(e.date),
+  urgency: computeUrgency(computeDays(e.date)),
+  prep:    e.chapters > 0 ? Math.min(100, Math.round((e.done / e.chapters) * 100)) : (e.prep || 0),
+  topics:  Array.isArray(e.topics) ? e.topics : (e.topics ? e.topics.split(',').map(t => t.trim()) : []),
+});
+
+/* ─── Context ────────────────────────────────────────────────────────────── */
+const AppContext = createContext();
+
+export const AppProvider = ({ children }) => {
+  const { isLoggedIn, user: authUser } = useAuth();
+  const [state, setState]     = useState({ ...EMPTY, monthlyPlans: loadMonthlyPlans() });
+  const [dataLoading, setDataLoading] = useState(false);
+
+  /* ── generic updater ── */
+  const updateState = useCallback((key, value) => {
+    setState(prev => ({
+      ...prev,
+      [key]: typeof value === 'function' ? value(prev[key]) : value,
+    }));
+  }, []);
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     BOOT — load all user data from backend when user is authenticated
+  ══════════════════════════════════════════════════════════════════════════ */
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setState(EMPTY);
+      return;
+    }
+
+    let cancelled = false;
+    const load = async () => {
+      setDataLoading(true);
+      try {
+        // Fire all read requests in parallel
+        const [
+          tasksRes, examsRes, notesRes, focusRes,
+          plannerRes, scheduleRes, subjectsRes, gamRes,
+          roomsRes, groupsRes, goalsRes, resourcesRes,
+          settingsRes,
+        ] = await Promise.allSettled([
+          tasksAPI.list('?limit=200'),
+          examsAPI.list(),
+          notesAPI.list('?limit=200'),
+          focusAPI.list('?limit=100'),
+          plannerAPI.getBlocks(),
+          scheduleAPI.list(),
+          subjectsAPI.list(),
+          gamAPI.summary(),
+          roomsAPI.list(),
+          groupsAPI.list(),
+          sharedGoalsAPI.list(),
+          resourcesAPI.list(),
+          userAPI.getSettings(),
+        ]);
+
+        if (cancelled) return;
+
+        const get = (result, fallback) =>
+          result.status === 'fulfilled' ? (result.value?.data ?? fallback) : fallback;
+
+        const tasks         = get(tasksRes, []);
+        const exams         = get(examsRes, []).map(decorateExam);
+        const notes         = get(notesRes, []);
+        const focusSessions = get(focusRes, []);
+        const plannerGrouped = get(plannerRes, {});
+        const schedule      = get(scheduleRes, []);
+        const subjects      = get(subjectsRes, []);
+        const gamSummary    = get(gamRes, {});
+        const studyRooms    = get(roomsRes, []);
+        const groups        = get(groupsRes, []);
+        const sharedGoals   = get(goalsRes, []);
+        const savedResources = get(resourcesRes, []);
+        const settings      = { ...EMPTY.settings, ...get(settingsRes, {}) };
+
+        // Normalise planner: ensure all 7 days exist
+        const planner = { Mon: [], Tue: [], Wed: [], Thu: [], Fri: [], Sat: [], Sun: [] };
+        Object.keys(plannerGrouped).forEach(day => {
+          if (planner[day] !== undefined) planner[day] = plannerGrouped[day] || [];
+        });
+
+        // Normalise user from authUser + existing state
+        const userObj = {
+          ...EMPTY.user,
+          name:   authUser?.name  || '',
+          gmail:  authUser?.email || '',
+          phone:  authUser?.phone || '',
+          level:  authUser?.level || '',
+          goal:   authUser?.goal  || '',
+          avatar: authUser?.name
+            ? authUser.name.trim().split(' ').map(p => p[0]).join('').toUpperCase().slice(0, 2)
+            : '?',
+        };
+
+        setState(prev => ({
+          user:          userObj,
+          subjects:      subjects.length > 0 ? subjects : EMPTY.subjects,
+          tasks,
+          schedule,
+          planner,
+          monthlyPlans:  prev.monthlyPlans.length > 0 ? prev.monthlyPlans : loadMonthlyPlans(),
+          exams,
+          notes,
+          focusSessions,
+          studyRooms,
+          groups,
+          sharedGoals,
+          alerts:        [],
+          savedResources,
+          settings,
+          gamification: {
+            ...EMPTY.gamification,
+            ...gamSummary,
+          },
+        }));
+      } catch (err) {
+        console.error('[AppContext] Boot load failed:', err);
+      } finally {
+        if (!cancelled) setDataLoading(false);
+      }
+    };
+
+    load();
+    return () => { cancelled = true; };
+  }, [isLoggedIn, authUser]);
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     USER / SETTINGS
+  ══════════════════════════════════════════════════════════════════════════ */
+  const updateUser = useCallback(async (userData) => {
+    try {
+      const res = await userAPI.updateMe(userData);
+      const updated = res?.data || userData;
+      setState(prev => {
+        const parts = (updated.name || prev.user.name).trim().split(' ').filter(Boolean);
+        const avatar = parts.length > 0 ? parts.map(p => p[0]).join('').toUpperCase().slice(0, 2) : '?';
+        return { ...prev, user: { ...prev.user, ...updated, avatar } };
+      });
+    } catch (err) {
+      console.error('[updateUser]', err);
+      // Optimistic update even if API fails
+      setState(prev => {
+        const parts = (userData.name || prev.user.name).trim().split(' ').filter(Boolean);
+        const avatar = parts.length > 0 ? parts.map(p => p[0]).join('').toUpperCase().slice(0, 2) : '?';
+        return { ...prev, user: { ...prev.user, ...userData, avatar } };
+      });
+    }
+  }, []);
+
+  const updateSettings = useCallback(async (updates) => {
+    try {
+      const res = await userAPI.updateSettings(updates);
+      updateState('settings', prev => ({ ...prev, ...(res?.data || updates) }));
+    } catch {
+      updateState('settings', prev => ({ ...prev, ...updates }));
+    }
+  }, [updateState]);
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     TASKS
+  ══════════════════════════════════════════════════════════════════════════ */
+  const addTask = useCallback(async (task) => {
+    const tempId = uid('t');
+    // Optimistic insert
+    updateState('tasks', prev => [{ ...task, id: tempId, done: false, status: task.status || 'not-started', progress: task.progress ?? 0 }, ...prev]);
+    try {
+      const res = await tasksAPI.create(task);
+      const created = res?.data;
+      if (created) {
+        updateState('tasks', prev => prev.map(t => t.id === tempId ? { ...created } : t));
+      }
+    } catch (err) {
+      console.error('[addTask]', err);
+      updateState('tasks', prev => prev.filter(t => t.id !== tempId));
+    }
+  }, [updateState]);
+
+  const updateTask = useCallback(async (id, updates) => {
+    updateState('tasks', prev => prev.map(t => t.id === id ? { ...t, ...updates } : t));
+    try {
+      const res = await tasksAPI.update(id, updates);
+      if (res?.data) updateState('tasks', prev => prev.map(t => t.id === id ? { ...res.data } : t));
+    } catch (err) { console.error('[updateTask]', err); }
+  }, [updateState]);
+
+  const toggleTask = useCallback(async (id) => {
+    // Optimistic
+    updateState('tasks', prev => prev.map(t =>
+      t.id === id ? { ...t, done: !t.done, status: !t.done ? 'done' : 'not-started', progress: !t.done ? 100 : t.progress } : t
+    ));
+    try {
+      const res = await tasksAPI.toggle(id);
+      if (res?.data) updateState('tasks', prev => prev.map(t => t.id === id ? { ...res.data } : t));
+    } catch (err) { console.error('[toggleTask]', err); }
+  }, [updateState]);
+
+  const deleteTask = useCallback(async (id) => {
+    updateState('tasks', prev => prev.filter(t => t.id !== id));
+    try { await tasksAPI.remove(id); } catch (err) { console.error('[deleteTask]', err); }
+  }, [updateState]);
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     EXAMS
+  ══════════════════════════════════════════════════════════════════════════ */
+  const addExam = useCallback(async (exam) => {
+    const tempId = uid('e');
+    const decorated = decorateExam({ ...exam, id: tempId });
+    updateState('exams', prev => [...prev, decorated].sort((a, b) => new Date(a.date) - new Date(b.date)));
+    try {
+      const res = await examsAPI.create(exam);
+      const created = res?.data;
+      if (created) {
+        updateState('exams', prev =>
+          prev.map(e => e.id === tempId ? decorateExam(created) : e)
+              .sort((a, b) => new Date(a.date) - new Date(b.date))
+        );
+      }
+    } catch (err) {
+      console.error('[addExam]', err);
+      updateState('exams', prev => prev.filter(e => e.id !== tempId));
+    }
+  }, [updateState]);
+
+  const updateExam = useCallback(async (id, updates) => {
+    updateState('exams', prev => prev.map(e => {
+      if (e.id !== id) return e;
+      const merged = { ...e, ...updates };
+      return decorateExam(merged);
+    }));
+    try {
+      const res = await examsAPI.update(id, updates);
+      if (res?.data) updateState('exams', prev => prev.map(e => e.id === id ? decorateExam(res.data) : e));
+    } catch (err) { console.error('[updateExam]', err); }
+  }, [updateState]);
+
+  const deleteExam = useCallback(async (id) => {
+    updateState('exams', prev => prev.filter(e => e.id !== id));
+    try { await examsAPI.remove(id); } catch (err) { console.error('[deleteExam]', err); }
+  }, [updateState]);
+
+  const refreshExamDays = useCallback(() => {
+    updateState('exams', prev => prev.map(e => decorateExam(e)));
+  }, [updateState]);
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     SCHEDULE (today's timeline)
+  ══════════════════════════════════════════════════════════════════════════ */
+  const addScheduleItem = useCallback(async (item) => {
+    const tempId = uid('sc');
+    updateState('schedule', prev =>
+      [...prev, { ...item, id: tempId }].sort((a, b) => a.time.localeCompare(b.time))
+    );
+    try {
+      const res = await scheduleAPI.create(item);
+      if (res?.data) updateState('schedule', prev =>
+        prev.map(s => s.id === tempId ? res.data : s).sort((a, b) => a.time.localeCompare(b.time))
+      );
+    } catch (err) {
+      console.error('[addScheduleItem]', err);
+      updateState('schedule', prev => prev.filter(s => s.id !== tempId));
+    }
+  }, [updateState]);
+
+  const updateScheduleItem = useCallback(async (id, updates) => {
+    updateState('schedule', prev =>
+      prev.map(s => s.id === id ? { ...s, ...updates } : s).sort((a, b) => a.time.localeCompare(b.time))
+    );
+    try { await scheduleAPI.update(id, updates); } catch (err) { console.error('[updateScheduleItem]', err); }
+  }, [updateState]);
+
+  const deleteScheduleItem = useCallback(async (id) => {
+    updateState('schedule', prev => prev.filter(s => s.id !== id));
+    try { await scheduleAPI.remove(id); } catch (err) { console.error('[deleteScheduleItem]', err); }
+  }, [updateState]);
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     PLANNER (weekly grid)
+  ══════════════════════════════════════════════════════════════════════════ */
+  const addPlannerBlock = useCallback(async (day, block) => {
+    const subjectMap = { Mathematics: 'block-math', Physics: 'block-phy', Chemistry: 'block-chem', English: 'block-eng' };
+    const cls = subjectMap[block.subject] || 'block-default';
+    const tempId = uid('pb');
+    updateState('planner', prev => {
+      const dayBlocks = [...(prev[day] || []), { ...block, id: tempId, cls }];
+      dayBlocks.sort((a, b) => a.time.localeCompare(b.time));
+      return { ...prev, [day]: dayBlocks };
+    });
+    try {
+      const res = await plannerAPI.addBlock({ ...block, day, cls });
+      if (res?.data) {
+        updateState('planner', prev => {
+          const dayBlocks = prev[day].map(b => b.id === tempId ? { ...res.data } : b);
+          return { ...prev, [day]: dayBlocks };
+        });
+      }
+    } catch (err) {
+      // Keep optimistic state — don't roll back, block stays visible even if backend is offline
+      console.warn('[addPlannerBlock] backend unavailable, keeping local state:', err.message);
+    }
+  }, [updateState]);
+
+  const deletePlannerBlock = useCallback(async (day, blockId) => {
+    updateState('planner', prev => ({ ...prev, [day]: (prev[day] || []).filter(b => b.id !== blockId) }));
+    try { await plannerAPI.removeBlock(blockId); } catch (err) { console.error('[deletePlannerBlock]', err); }
+  }, [updateState]);
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     MONTHLY PLANS  (local-first, exact-date — no backend yet)
+  ══════════════════════════════════════════════════════════════════════════ */
+  const addMonthlyPlan = useCallback((plan) => {
+    const newPlan = {
+      id:            uid('mp'),
+      date:          plan.date,          // 'YYYY-MM-DD'
+      time:          plan.time || '09:00',
+      subject:       plan.subject || '',
+      customSubject: plan.customSubject || '',
+      finalSubject:  (plan.customSubject || '').trim() || plan.subject || 'General',
+      description:   plan.description || '',
+      color:         plan.color || '#14d6b8',
+      type:          'monthly',
+    };
+    setState(prev => {
+      const updated = [newPlan, ...prev.monthlyPlans];
+      saveMonthlyPlans(updated);
+      return { ...prev, monthlyPlans: updated };
+    });
+  }, []);
+
+  const deleteMonthlyPlan = useCallback((id) => {
+    setState(prev => {
+      const updated = prev.monthlyPlans.filter(p => p.id !== id);
+      saveMonthlyPlans(updated);
+      return { ...prev, monthlyPlans: updated };
+    });
+  }, []);
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     FOCUS SESSIONS
+  ══════════════════════════════════════════════════════════════════════════ */
+  const logFocusSession = useCallback(async (session) => {
+    if (!session.mins || session.mins <= 0) return;
+    const newSession = {
+      id:               uid('fs'),
+      subject:          session.subject || 'General',
+      mins:             session.mins,
+      time:             session.time || fmtTime(),
+      date:             session.date || todayStr(),
+      mode:             session.mode || 'Pomodoro',
+      distracted:       session.distracted       || false,
+      distractionCount: session.distractionCount || 0,
+    };
+    updateState('focusSessions', prev => [newSession, ...prev]);
+    try {
+      const res = await focusAPI.create({
+        subject:    newSession.subject,
+        mins:       newSession.mins,
+        mode:       newSession.mode,
+        distracted: newSession.distracted,
+        distractionCount: newSession.distractionCount,
+      });
+      if (res?.data) {
+        updateState('focusSessions', prev => prev.map(s => s.id === newSession.id ? { ...res.data, date: res.data.date?.slice(0, 10) } : s));
+      }
+    } catch (err) { console.error('[logFocusSession]', err); }
+  }, [updateState]);
+
+  const addFocusSession = useCallback((minutes) => {
+    logFocusSession({ subject: 'General', mins: minutes, mode: 'Pomodoro' });
+  }, [logFocusSession]);
+
+  // Update focusSessions from a refreshed API response (used by FocusModePage after stop/complete)
+  const refreshFocusSessions = useCallback(async () => {
+    try {
+      const res = await focusAPI.list('?limit=100');
+      if (res?.data) {
+        updateState('focusSessions', res.data.map(s => ({ ...s, date: s.date?.slice(0, 10) })));
+      }
+    } catch { /* ignore */ }
+  }, [updateState]);
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     NOTES
+  ══════════════════════════════════════════════════════════════════════════ */
+  const addNote = useCallback(async (note) => {
+    const tempId = uid('n');
+    updateState('notes', prev => [{ ...note, id: tempId, ts: 'Just now', date: todayStr() }, ...prev]);
+    try {
+      const res = await notesAPI.create(note);
+      if (res?.data) updateState('notes', prev => prev.map(n => n.id === tempId ? res.data : n));
+    } catch (err) {
+      console.error('[addNote]', err);
+      updateState('notes', prev => prev.filter(n => n.id !== tempId));
+    }
+  }, [updateState]);
+
+  const updateNote = useCallback(async (id, updates) => {
+    updateState('notes', prev => prev.map(n => n.id === id ? { ...n, ...updates, ts: 'Just now' } : n));
+    try { await notesAPI.update(id, updates); } catch (err) { console.error('[updateNote]', err); }
+  }, [updateState]);
+
+  const deleteNote = useCallback(async (id) => {
+    updateState('notes', prev => prev.filter(n => n.id !== id));
+    try { await notesAPI.remove(id); } catch (err) { console.error('[deleteNote]', err); }
+  }, [updateState]);
+
+  const toggleNotePin = useCallback(async (id) => {
+    updateState('notes', prev => prev.map(n => n.id === id ? { ...n, pinned: !n.pinned } : n));
+    try { await notesAPI.pin(id); } catch (err) { console.error('[toggleNotePin]', err); }
+  }, [updateState]);
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     STUDY ROOMS
+  ══════════════════════════════════════════════════════════════════════════ */
+  const addStudyRoom = useCallback(async (room) => {
+    const tempId = uid('r');
+    const code = `${room.subject.slice(0, 3).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    updateState('studyRooms', prev => [
+      { ...room, id: tempId, status: 'open', tag: '🟢 Open', code, joined: true, members: 1, host: 'You' },
+      ...prev,
+    ]);
+    try {
+      const res = await roomsAPI.create(room);
+      if (res?.data) updateState('studyRooms', prev => prev.map(r => r.id === tempId ? res.data : r));
+    } catch (err) {
+      console.error('[addStudyRoom]', err);
+      updateState('studyRooms', prev => prev.filter(r => r.id !== tempId));
+    }
+  }, [updateState]);
+
+  const toggleRoomJoin = useCallback((id) => {
+    updateState('studyRooms', prev => prev.map(r =>
+      r.id === id ? { ...r, joined: !r.joined, members: r.joined ? Math.max(0, r.members - 1) : r.members + 1 } : r
+    ));
+  }, [updateState]);
+
+  const deleteStudyRoom = useCallback(async (id) => {
+    updateState('studyRooms', prev => prev.filter(r => r.id !== id));
+    try { await roomsAPI.remove(id); } catch (err) { console.error('[deleteStudyRoom]', err); }
+  }, [updateState]);
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     GROUPS
+  ══════════════════════════════════════════════════════════════════════════ */
+  const addGroup = useCallback(async (group) => {
+    const tempId = uid('g');
+    updateState('groups', prev => [{ ...group, id: tempId, members: ['You'], online: 1, goals: 0 }, ...prev]);
+    try {
+      const res = await groupsAPI.create(group);
+      if (res?.data) updateState('groups', prev => prev.map(g => g.id === tempId ? res.data : g));
+    } catch (err) {
+      console.error('[addGroup]', err);
+      updateState('groups', prev => prev.filter(g => g.id !== tempId));
+    }
+  }, [updateState]);
+
+  const deleteGroup = useCallback(async (id) => {
+    updateState('groups', prev => prev.filter(g => g.id !== id));
+    try { await groupsAPI.remove(id); } catch (err) { console.error('[deleteGroup]', err); }
+  }, [updateState]);
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     SHARED GOALS
+  ══════════════════════════════════════════════════════════════════════════ */
+  const addSharedGoal = useCallback(async (goal) => {
+    const tempId = uid('sg');
+    updateState('sharedGoals', prev => [{ ...goal, id: tempId, pct: 0 }, ...prev]);
+    try {
+      const res = await sharedGoalsAPI.create(goal);
+      if (res?.data) updateState('sharedGoals', prev => prev.map(g => g.id === tempId ? res.data : g));
+    } catch (err) {
+      console.error('[addSharedGoal]', err);
+      updateState('sharedGoals', prev => prev.filter(g => g.id !== tempId));
+    }
+  }, [updateState]);
+
+  const updateGoalProgress = useCallback(async (id, pct) => {
+    updateState('sharedGoals', prev => prev.map(g => g.id === id ? { ...g, pct: Math.min(100, Math.max(0, pct)) } : g));
+    try { await sharedGoalsAPI.updateProgress(id, pct); } catch (err) { console.error('[updateGoalProgress]', err); }
+  }, [updateState]);
+
+  const deleteSharedGoal = useCallback(async (id) => {
+    updateState('sharedGoals', prev => prev.filter(g => g.id !== id));
+    try { await sharedGoalsAPI.remove(id); } catch (err) { console.error('[deleteSharedGoal]', err); }
+  }, [updateState]);
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     ALERTS
+  ══════════════════════════════════════════════════════════════════════════ */
+  const dismissAlert = useCallback((id) => {
+    updateState('alerts', prev => prev.filter(a => a.id !== id));
+  }, [updateState]);
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     SAVED RESOURCES
+  ══════════════════════════════════════════════════════════════════════════ */
+  const saveResource = useCallback(async (resource) => {
+    updateState('savedResources', prev => {
+      if (prev.some(r => r.url === resource.url)) return prev;
+      return [{ ...resource, id: resource.id || uid('res') }, ...prev];
+    });
+    try { await resourcesAPI.save(resource); } catch (err) { console.error('[saveResource]', err); }
+  }, [updateState]);
+
+  const removeResource = useCallback(async (idOrUrl) => {
+    updateState('savedResources', prev => prev.filter(r => r.id !== idOrUrl && r.url !== idOrUrl));
+    try { await resourcesAPI.remove(idOrUrl); } catch (err) { console.error('[removeResource]', err); }
+  }, [updateState]);
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     DISPATCH shim — keeps ResourceFinder, TimetableWizard, RevisionPlanner working
+  ══════════════════════════════════════════════════════════════════════════ */
+  const dispatch = useCallback((action) => {
+    switch (action.type) {
+      case 'SAVE_RESOURCE':         saveResource(action.payload);   break;
+      case 'REMOVE_SAVED_RESOURCE': removeResource(action.payload); break;
+      case 'ADD_TASK':              addTask(action.payload);         break;
+      case 'SET_PLANNER_FROM_TIMETABLE':
+        updateState('planner', () => {
+          const grid = { Mon: [], Tue: [], Wed: [], Thu: [], Fri: [], Sat: [], Sun: [] };
+          (action.payload || []).forEach(b => {
+            if (!grid[b.day]) return;
+            grid[b.day].push({ id: uid('pb'), time: b.time, subject: b.subject, topic: b.topic || '', cls: 'block-default' });
+          });
+          return grid;
+        });
+        break;
+      default:
+        console.warn('[AppContext dispatch] Unknown action:', action.type);
+    }
+  }, [saveResource, removeResource, addTask, updateState]);
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     GAMIFICATION — backed by /api/gamification/* but also keep local cache
+  ══════════════════════════════════════════════════════════════════════════ */
+  const [gamToast, setGamToast] = useState(null);
+  const toastTimer = useRef(null);
+  const triggerGamToast = useCallback((toast) => {
+    setGamToast({ ...toast, _id: Date.now() });
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setGamToast(null), 2800);
+  }, []);
+
+  const claimDailyQuest = useCallback(async (questId, xp, coins) => {
+    const dateKey = todayStr();
+    setState(prev => {
+      const gam = prev.gamification || {};
+      if ((gam.dailyQuestsClaimed || []).some(x => x.date === dateKey && x.questId === questId)) return prev;
+      return {
+        ...prev,
+        gamification: {
+          ...gam,
+          bonusXP:            (gam.bonusXP    || 0) + xp,
+          bonusCoins:         (gam.bonusCoins || 0) + coins,
+          dailyQuestsClaimed: [...(gam.dailyQuestsClaimed || []), { date: dateKey, questId }],
+        },
+      };
+    });
+    try { await gamAPI.claimQuest(questId); } catch { /* ignore — optimistic */ }
+  }, []);
+
+  const claimWeeklyChallenge = useCallback(async (questId, xp, coins, weekKey) => {
+    setState(prev => {
+      const gam = prev.gamification || {};
+      if ((gam.weeklyClaimed || []).some(x => x.weekKey === weekKey && x.questId === questId)) return prev;
+      return {
+        ...prev,
+        gamification: {
+          ...gam,
+          bonusXP:      (gam.bonusXP    || 0) + xp,
+          bonusCoins:   (gam.bonusCoins || 0) + coins,
+          weeklyClaimed: [...(gam.weeklyClaimed || []), { weekKey, questId }],
+        },
+      };
+    });
+    try { await gamAPI.claimQuest(questId); } catch { /* ignore */ }
+  }, []);
+
+  const earnAchievement = useCallback((achId, xp, coins) => {
+    setState(prev => {
+      const gam = prev.gamification || {};
+      if ((gam.achievementsEarned || []).includes(achId)) return prev;
+      return {
+        ...prev,
+        gamification: {
+          ...gam,
+          bonusXP:            (gam.bonusXP    || 0) + xp,
+          bonusCoins:         (gam.bonusCoins || 0) + coins,
+          achievementsEarned: [...(gam.achievementsEarned || []), achId],
+        },
+      };
+    });
+  }, []);
+
+  const purchaseStoreItem = useCallback((itemId, cost) => {
+    setState(prev => {
+      const gam        = prev.gamification || {};
+      const baseCoins  = computeBaseCoins(prev);
+      const totalCoins = baseCoins + (gam.bonusCoins || 0) - (gam.spentCoins || 0);
+      if (totalCoins < cost) return prev;
+      if ((gam.purchasedRewards || []).includes(itemId)) return prev;
+      return {
+        ...prev,
+        gamification: {
+          ...gam,
+          spentCoins:       (gam.spentCoins || 0) + cost,
+          purchasedRewards: [...(gam.purchasedRewards || []), itemId],
+        },
+      };
+    });
+  }, []);
+
+  const equipBadge = useCallback((badgeId) => {
+    setState(prev => ({
+      ...prev,
+      gamification: { ...(prev.gamification || {}), equippedBadge: badgeId },
+    }));
+  }, []);
+
+  /* ─── context value ─── */
+  const value = {
+    state,
+    dataLoading,
+    dispatch,
+    updateUser,
+    updateSettings,
+    addTask, updateTask, toggleTask, deleteTask,
+    addExam, updateExam, deleteExam, refreshExamDays,
+    addScheduleItem, updateScheduleItem, deleteScheduleItem,
+    addPlannerBlock, deletePlannerBlock,
+    addMonthlyPlan, deleteMonthlyPlan,
+    logFocusSession, addFocusSession, refreshFocusSessions,
+    addNote, updateNote, deleteNote, toggleNotePin,
+    addStudyRoom, toggleRoomJoin, deleteStudyRoom,
+    addGroup, deleteGroup,
+    addSharedGoal, updateGoalProgress, deleteSharedGoal,
+    dismissAlert,
+    saveResource, removeResource,
+    computeDays, computeUrgency,
+    gamToast, triggerGamToast,
+    claimDailyQuest, claimWeeklyChallenge, earnAchievement,
+    purchaseStoreItem, equipBadge,
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+};
+
+export const useAppContext = () => useContext(AppContext);
+
+
+=========================================================
+9. FRONTEND PAGE (Focus Timer)
+File Path: \project 1\src\pages\FocusTimerPage.jsx
+=========================================================
+
+/**
+ * FocusTimerPage.jsx
+ *
+ * Three-phase focus session system:
+ *  Phase A — Setup    : configure subject, mode, duration, topic
+ *  Phase B — Running  : live countdown, pause/resume, distraction tracking
+ *  Phase C — Done     : summary with actual minutes, XP, streak
+ *
+ * Backend: POST /api/focus-sessions/start → /stop | /complete
+ * Custom subject: dropdown starts empty; free-text input overrides if non-empty
+ */
+
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { useAppContext } from '../context/AppContext'
+import { focusAPI } from '../services/api'
+import '../pages/Pages.css'
+
+/* ──────────────────────────── constants ──────────────────────────────────── */
+const MODES = [
+  { id: 'pomodoro',   label: '🍅 Pomodoro',   desc: '25 min focus, short breaks' },
+  { id: 'deep_focus', label: '🧠 Deep Focus',  desc: 'Long uninterrupted sessions' },
+  { id: 'custom',     label: '⚙️ Custom',      desc: 'Your own duration' },
+]
+const DURATIONS = [25, 50, 90]
+
+const MOTIVATIONAL = [
+  'Stay locked in. Every minute counts.',
+  'Deep work is your superpower.',
+  'Champions study when others don\'t.',
+  'This session is bringing you closer to your goal.',
+  'Focus. Execute. Repeat.',
+]
+
+/* XP calculation: base 10 + 1 per minute + bonus for low distractions */
+function calcXP(mins, distractions) {
+  const base  = 10 + Math.round(mins * 1.2)
+  const bonus = distractions === 0 ? 20 : distractions <= 2 ? 10 : 0
+  return base + bonus
+}
+
+/* format seconds → MM:SS */
+const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+
+/* SVG circle progress ring */
+function Ring({ pct, size = 220, stroke = 10, color = '#14d6b8', children }) {
+  const r  = (size - stroke) / 2
+  const c  = 2 * Math.PI * r
+  const d  = c * (1 - pct / 100)
+  return (
+    <div style={{ position: 'relative', width: size, height: size }}>
+      <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,.06)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke}
+          strokeLinecap="round" strokeDasharray={c} strokeDashoffset={d}
+          style={{ transition: 'stroke-dashoffset 0.5s linear' }} />
+      </svg>
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/* ──────────────────────────── initial timer state ─────────────────────────── */
+const INIT = {
+  phase:         'setup',   // 'setup' | 'running' | 'paused' | 'done'
+  subject:       '',
+  customSubject: '',
+  finalSubject:  '',
+  mode:          'pomodoro',
+  durationMins:  25,
+  customDur:     '',
+  topic:         '',
+  secs:          25 * 60,
+  startedAt:     null,      // ms timestamp when last started/resumed
+  secsAtStart:   25 * 60,   // secs remaining when last started
+  totalPausedMs: 0,
+  distractions:  0,
+  sessionId:     null,
+  summary:       null,
+}
+
+/* ──────────────────────────── component ──────────────────────────────────── */
+export default function FocusTimerPage() {
+  const { state, logFocusSession } = useAppContext()
+  const savedSubjects = (state.subjects || []).map(s => s.name)
+
+  const [ts, setTs] = useState(INIT)   // timer state
+  const [showCustomDur, setShowCustomDur] = useState(false)
+  const [showCustomSub, setShowCustomSub] = useState(false)
+  const [stopConfirm, setStopConfirm]    = useState(false)
+  const [apiErr, setApiErr]              = useState('')
+  const [motivIdx, setMotivIdx] = useState(0)
+
+  const intervalRef   = useRef(null)
+  const startedAtRef  = useRef(null)
+  const secsAtStartRef = useRef(0)
+
+  /* rotate motivational text */
+  useEffect(() => {
+    const id = setInterval(() => setMotivIdx(i => (i + 1) % MOTIVATIONAL.length), 8000)
+    return () => clearInterval(id)
+  }, [])
+
+  /* ──── resolved subject ──── */
+  const finalSubject = (ts.customSubject || '').trim() || ts.subject
+
+  /* ──── duration in secs ──── */
+  const totalSecs = ts.durationMins * 60
+
+  /* ──── timer tick ──── */
+  useEffect(() => {
+    if (ts.phase !== 'running') {
+      clearInterval(intervalRef.current)
+      return
+    }
+    startedAtRef.current  = ts.startedAt
+    secsAtStartRef.current = ts.secsAtStart
+
+    intervalRef.current = setInterval(() => {
+      const elapsed   = Math.floor((Date.now() - startedAtRef.current) / 1000)
+      const remaining = Math.max(0, secsAtStartRef.current - elapsed)
+      setTs(prev => {
+        if (remaining <= 0 && prev.phase === 'running') {
+          clearInterval(intervalRef.current)
+          handleNaturalComplete()
+          return { ...prev, secs: 0 }
+        }
+        return { ...prev, secs: remaining }
+      })
+    }, 500)
+
+    return () => clearInterval(intervalRef.current)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ts.phase, ts.startedAt])
+
+  /* ──── validation ──── */
+  const validate = () => {
+    if (!finalSubject) { setApiErr('Please select or type a subject before starting.'); return false }
+    if (ts.durationMins < 1 || ts.durationMins > 480) { setApiErr('Duration must be between 1 and 480 minutes.'); return false }
+    setApiErr('')
+    return true
+  }
+
+  /* ──── START ──── */
+  const handleStart = async () => {
+    if (!validate()) return
+    const now = Date.now()
+    const dur = ts.durationMins * 60
+    setTs(prev => ({
+      ...prev,
+      phase:        'running',
+      finalSubject,
+      secs:         dur,
+      secsAtStart:  dur,
+      startedAt:    now,
+      totalPausedMs: 0,
+      distractions: 0,
+      sessionId:    null,
+      summary:      null,
+    }))
+    secsAtStartRef.current = dur
+    startedAtRef.current   = now
+    try {
+      const res = await focusAPI.start({
+        subject:        finalSubject,
+        mode:           ts.mode,
+        plannedMinutes: ts.durationMins,
+        topic:          ts.topic || undefined,
+      })
+      if (res?.data?.id) {
+        setTs(prev => ({ ...prev, sessionId: res.data.id }))
+      }
+    } catch (err) {
+      console.warn('[FocusTimer] /start failed (continuing offline):', err.message)
+    }
+  }
+
+  /* ──── PAUSE ──── */
+  const handlePause = () => {
+    clearInterval(intervalRef.current)
+    setTs(prev => ({
+      ...prev,
+      phase:   'paused',
+      pausedAt: Date.now(),
+    }))
+  }
+
+  /* ──── RESUME ──── */
+  const handleResume = () => {
+    const now = Date.now()
+    setTs(prev => {
+      const pausedMs = now - (prev.pausedAt || now)
+      return {
+        ...prev,
+        phase:         'running',
+        startedAt:     now,
+        secsAtStart:   prev.secs,
+        totalPausedMs: prev.totalPausedMs + pausedMs,
+        pausedAt:      null,
+      }
+    })
+  }
+
+  /* ──── NATURAL COMPLETE (countdown hits 0) ──── */
+  const handleNaturalComplete = useCallback(async () => {
+    setTs(prev => {
+      const xp      = calcXP(prev.durationMins, prev.distractions)
+      const summary = {
+        subject:     prev.finalSubject,
+        mins:        prev.durationMins,
+        distractions: prev.distractions,
+        xp,
+        completed:   true,
+      }
+      return { ...prev, phase: 'done', summary }
+    })
+    setTs(prev => {
+      logFocusSession({
+        subject:          prev.finalSubject,
+        mins:             prev.durationMins,
+        mode:             prev.mode,
+        distractionCount: prev.distractions,
+        distracted:       prev.distractions > 0,
+      })
+      return prev
+    })
+    // Backend complete
+    try {
+      if (ts.sessionId) await focusAPI.complete(ts.sessionId)
+    } catch (err) {
+      console.warn('[FocusTimer] /complete failed:', err.message)
+    }
+  }, [ts.sessionId, logFocusSession])
+
+  /* ──── STOP (early) ──── */
+  const handleStopConfirm = async () => {
+    clearInterval(intervalRef.current)
+    setStopConfirm(false)
+    const now         = Date.now()
+    const startedAt   = ts.startedAt || now
+    const elapsedMs   = (now - startedAt) + ts.totalPausedMs  // wrong: exclude paused
+    // Correct elapsed = wall clock - paused time
+    const elapsedMs2  = (now - (INIT.startedAt || startedAt)) - ts.totalPausedMs
+    const elapsedMins = Math.max(1, Math.round((ts.durationMins * 60 - ts.secs) / 60))
+    const xp          = calcXP(elapsedMins, ts.distractions)
+    const summary     = {
+      subject:      ts.finalSubject,
+      mins:         elapsedMins,
+      distractions: ts.distractions,
+      xp,
+      completed:    false,
+    }
+    setTs(prev => ({ ...prev, phase: 'done', summary }))
+    if (elapsedMins >= 1) {
+      logFocusSession({
+        subject:          ts.finalSubject,
+        mins:             elapsedMins,
+        mode:             ts.mode,
+        distractionCount: ts.distractions,
+        distracted:       ts.distractions > 0,
+      })
+    }
+    try {
+      if (ts.sessionId) await focusAPI.stop(ts.sessionId, {
+        pausedSeconds:    Math.round(ts.totalPausedMs / 1000),
+        distracted:       ts.distractions > 0,
+        distractionCount: ts.distractions,
+      })
+    } catch (err) {
+      console.warn('[FocusTimer] /stop failed:', err.message)
+    }
+  }
+
+  /* ──── DISTRACTED ──── */
+  const handleDistracted = () => setTs(prev => ({ ...prev, distractions: prev.distractions + 1 }))
+
+  /* ──── RESET ──── */
+  const handleReset = () => {
+    clearInterval(intervalRef.current)
+    setTs(INIT)
+    setShowCustomDur(false)
+    setShowCustomSub(false)
+    setStopConfirm(false)
+    setApiErr('')
+  }
+
+  /* ──── progress % ──── */
+  const progressPct = totalSecs > 0 ? ((totalSecs - ts.secs) / totalSecs) * 100 : 0
+  const modeColor   = ts.mode === 'pomodoro' ? '#ef4444' : ts.mode === 'deep_focus' ? '#3b82f6' : '#14d6b8'
+
+  /* ════════════════════════════════════════════════════════════════════════
+     PHASE A — SETUP
+  ════════════════════════════════════════════════════════════════════════ */
+  if (ts.phase === 'setup') return (
+    <div className="pg-wrap">
+      <div className="pg-header">
+        <div>
+          <h1 className="pg-title">⏱️ Focus <span className="gradient-text">Timer</span></h1>
+          <p className="pg-sub">Set up your study session and start focusing.</p>
+        </div>
+      </div>
+
+      {apiErr && (
+        <div style={{ background: 'rgba(239,68,68,.12)', border: '1px solid rgba(239,68,68,.3)', borderRadius: 10, padding: '10px 14px', fontSize: 13, color: '#f87171' }}>
+          ⚠ {apiErr}
+        </div>
+      )}
+
+      <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+
+        {/* ── Setup Card ── */}
+        <div className="pg-card" style={{ flex: 2, minWidth: 320, display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div className="pg-card-header">
+            <span className="pg-card-title">🎯 Session Setup</span>
+          </div>
+
+          {/* Subject */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <label className="settings-label">Subject</label>
+            <select className="settings-input" value={ts.subject}
+              onChange={e => setTs(prev => ({ ...prev, subject: e.target.value, customSubject: '' }))}>
+              <option value="">— select a subject —</option>
+              {[...new Set(['Mathematics','Physics','Chemistry','English','Biology','Computer Science', ...savedSubjects])].map(s => <option key={s}>{s}</option>)}
+            </select>
+
+            {/* Custom subject toggle */}
+            {!showCustomSub ? (
+              <button style={{ alignSelf: 'flex-start', background: 'none', border: '1px solid var(--border)', borderRadius: 8, padding: '5px 12px', fontSize: 12, color: 'var(--text2)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}
+                onClick={() => setShowCustomSub(true)}>
+                ✏️ + Custom Subject
+              </button>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input className="settings-input" style={{ flex: 1 }}
+                    autoFocus
+                    placeholder="Type your subject (e.g. OS Lab, DBMS, Interview Prep...)"
+                    value={ts.customSubject}
+                    onChange={e => setTs(prev => ({ ...prev, customSubject: e.target.value }))} />
+                  <button style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 8, padding: '5px 10px', fontSize: 12, color: 'var(--text3)', cursor: 'pointer' }}
+                    onClick={() => { setShowCustomSub(false); setTs(prev => ({ ...prev, customSubject: '' })) }}>✕</button>
+                </div>
+                {ts.customSubject.trim() && (
+                  <div style={{ fontSize: 11, color: 'var(--teal)', fontStyle: 'italic' }}>✓ Custom: <b>{ts.customSubject.trim()}</b></div>
+                )}
+              </div>
+            )}
+
+            {finalSubject && (
+              <div style={{ fontSize: 12, color: 'var(--teal)', fontWeight: 600 }}>
+                Session subject: <span style={{ background: 'rgba(20,214,184,.12)', padding: '2px 10px', borderRadius: 20 }}>{finalSubject}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Mode */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <label className="settings-label">Mode</label>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {MODES.map(m => (
+                <button key={m.id} onClick={() => setTs(prev => ({ ...prev, mode: m.id }))}
+                  style={{
+                    flex: 1, minWidth: 100, padding: '10px 12px', borderRadius: 10, cursor: 'pointer',
+                    border: ts.mode === m.id ? `2px solid ${modeColor}` : '1px solid var(--border)',
+                    background: ts.mode === m.id ? modeColor + '18' : 'var(--surface)',
+                    color: ts.mode === m.id ? modeColor : 'var(--text2)',
+                    fontFamily: 'Outfit,sans-serif', fontWeight: 700, fontSize: 13,
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
+                    transition: 'all .15s',
+                  }}>
+                  <span>{m.label}</span>
+                  <span style={{ fontSize: 10, fontWeight: 400, opacity: .7 }}>{m.desc}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Duration */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <label className="settings-label">Duration</label>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {DURATIONS.map(d => (
+                <button key={d} onClick={() => { setTs(prev => ({ ...prev, durationMins: d, secs: d * 60 })); setShowCustomDur(false) }}
+                  style={{
+                    padding: '8px 18px', borderRadius: 10, cursor: 'pointer', fontFamily: 'Outfit,sans-serif', fontWeight: 700, fontSize: 14,
+                    border: ts.durationMins === d && !showCustomDur ? '2px solid var(--teal)' : '1px solid var(--border)',
+                    background: ts.durationMins === d && !showCustomDur ? 'rgba(20,214,184,.12)' : 'var(--surface)',
+                    color: ts.durationMins === d && !showCustomDur ? 'var(--teal)' : 'var(--text2)',
+                    transition: 'all .15s',
+                  }}>
+                  {d}m
+                </button>
+              ))}
+              <button onClick={() => setShowCustomDur(v => !v)}
+                style={{
+                  padding: '8px 16px', borderRadius: 10, cursor: 'pointer', fontFamily: 'Outfit,sans-serif', fontWeight: 700, fontSize: 14,
+                  border: showCustomDur ? '2px solid var(--teal)' : '1px solid var(--border)',
+                  background: showCustomDur ? 'rgba(20,214,184,.12)' : 'var(--surface)',
+                  color: showCustomDur ? 'var(--teal)' : 'var(--text2)',
+                }}>
+                Custom
+              </button>
+            </div>
+            {showCustomDur && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <input type="number" min={1} max={480} className="settings-input" style={{ width: 100 }}
+                  placeholder="mins"
+                  value={ts.customDur}
+                  onChange={e => {
+                    const v = Math.max(1, Math.min(480, parseInt(e.target.value) || 1))
+                    setTs(prev => ({ ...prev, customDur: e.target.value, durationMins: v, secs: v * 60 }))
+                  }} />
+                <span style={{ fontSize: 13, color: 'var(--text2)' }}>minutes</span>
+              </div>
+            )}
+          </div>
+
+          {/* Topic */}
+          <div>
+            <label className="settings-label">Study Goal / Topic (optional)</label>
+            <input className="settings-input"
+              placeholder="e.g. Chapter 3 revision, Past paper practice..."
+              value={ts.topic}
+              onChange={e => setTs(prev => ({ ...prev, topic: e.target.value }))} />
+          </div>
+
+          {/* Start button */}
+          <button className="btn-primary"
+            style={{ justifyContent: 'center', padding: '14px 24px', fontSize: 16, fontWeight: 800, borderRadius: 14, marginTop: 4 }}
+            onClick={handleStart}>
+            ▶ Start Focus Session
+            {finalSubject && <span style={{ marginLeft: 8, fontSize: 13, opacity: .8 }}>— {finalSubject}</span>}
+          </button>
+        </div>
+
+        {/* ── Tips Card ── */}
+        <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="pg-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="pg-card-header"><span className="pg-card-title">💡 Focus Tips</span></div>
+            {[
+              { e: '📵', t: 'Phone on silent or face-down' },
+              { e: '💧', t: 'Keep water on your desk' },
+              { e: '🎵', t: 'Lo-fi music reduces distraction' },
+              { e: '🪑', t: 'Sit upright — it sharpens alertness' },
+              { e: '📋', t: 'Set one clear goal per session' },
+            ].map((tip, i) => (
+              <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                <span style={{ fontSize: 18 }}>{tip.e}</span>
+                <span style={{ fontSize: 12, color: 'var(--text2)' }}>{tip.t}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Recent sessions */}
+          <div className="pg-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="pg-card-header"><span className="pg-card-title">🕐 Recent Sessions</span></div>
+            {(state.focusSessions || []).slice(0, 5).length === 0 ? (
+              <div style={{ fontSize: 12, color: 'var(--text3)', textAlign: 'center', padding: '10px 0' }}>No sessions yet</div>
+            ) : (state.focusSessions || []).slice(0, 5).map((s, i) => (
+              <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,.04)' }}>
+                <span style={{ color: 'var(--text2)', fontWeight: 600 }}>{s.subject}</span>
+                <span style={{ color: 'var(--teal)', fontWeight: 700 }}>{s.mins}m</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+
+  /* ════════════════════════════════════════════════════════════════════════
+     PHASE B — RUNNING / PAUSED
+  ════════════════════════════════════════════════════════════════════════ */
+  if (ts.phase === 'running' || ts.phase === 'paused') {
+    const isPaused = ts.phase === 'paused'
+    const mLabel   = MODES.find(m => m.id === ts.mode)?.label || ts.mode
+    return (
+      <div className="pg-wrap" style={{ alignItems: 'center' }}>
+        {/* Stop confirm modal */}
+        {stopConfirm && (
+          <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,.7)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            onClick={() => setStopConfirm(false)}>
+            <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 18, padding: '32px 36px', maxWidth: 360, textAlign: 'center', boxShadow: '0 30px 80px rgba(0,0,0,.6)' }}
+              onClick={e => e.stopPropagation()}>
+              <div style={{ fontSize: 42, marginBottom: 12 }}>⏹</div>
+              <div style={{ fontFamily: 'Outfit,sans-serif', fontWeight: 800, fontSize: 18, color: 'var(--text)', marginBottom: 8 }}>Stop this session?</div>
+              <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 24 }}>
+                Your actual focused time will be saved — <b>{Math.max(1, Math.round((ts.durationMins * 60 - ts.secs) / 60))} minutes</b>
+              </div>
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+                <button className="btn-primary" style={{ background: 'rgba(239,68,68,.2)', color: '#f87171', border: '1px solid rgba(239,68,68,.4)', boxShadow: 'none' }} onClick={handleStopConfirm}>
+                  Yes, Stop &amp; Save
+                </button>
+                <button className="btn-ghost" onClick={() => setStopConfirm(false)}>Keep Going</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Session header */}
+        <div style={{ width: '100%', maxWidth: 520, display: 'flex', flexDirection: 'column', gap: 20, alignItems: 'center', padding: '20px 0' }}>
+
+          {/* Subject + mode badges */}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <span style={{ background: modeColor + '22', color: modeColor, padding: '5px 14px', borderRadius: 20, fontSize: 13, fontWeight: 700, border: `1px solid ${modeColor}40` }}>
+              {mLabel}
+            </span>
+            <span style={{ background: 'rgba(255,255,255,.06)', color: 'var(--text)', padding: '5px 14px', borderRadius: 20, fontSize: 13, fontWeight: 700 }}>
+              📚 {ts.finalSubject}
+            </span>
+            {ts.topic && (
+              <span style={{ background: 'rgba(255,255,255,.04)', color: 'var(--text2)', padding: '5px 14px', borderRadius: 20, fontSize: 12 }}>
+                🎯 {ts.topic}
+              </span>
+            )}
+          </div>
+
+          {/* Paused banner */}
+          {isPaused && (
+            <div style={{ background: 'rgba(247,201,72,.12)', border: '1px solid rgba(247,201,72,.3)', borderRadius: 12, padding: '8px 20px', fontSize: 13, color: '#f7c948', fontWeight: 700 }}>
+              ⏸ Session Paused
+            </div>
+          )}
+
+          {/* Ring timer */}
+          <Ring pct={progressPct} color={isPaused ? '#6b7280' : modeColor} size={240} stroke={12}>
+            <div style={{ fontFamily: 'Outfit,sans-serif', fontWeight: 900, fontSize: 46, color: 'var(--text)', letterSpacing: -1, lineHeight: 1 }}>
+              {fmt(ts.secs)}
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 4 }}>
+              {ts.durationMins}m session
+            </div>
+          </Ring>
+
+          {/* Motivational text */}
+          <div style={{ fontSize: 13, color: 'var(--text3)', fontStyle: 'italic', textAlign: 'center', minHeight: 20, transition: 'opacity .4s' }}>
+            "{MOTIVATIONAL[motivIdx]}"
+          </div>
+
+          {/* Distraction counter */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '10px 20px' }}>
+            <span style={{ fontSize: 20 }}>⚠️</span>
+            <div>
+              <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 1 }}>Distractions</div>
+              <div style={{ fontFamily: 'Outfit,sans-serif', fontWeight: 800, fontSize: 22, color: ts.distractions === 0 ? 'var(--teal)' : '#f97316', lineHeight: 1 }}>
+                {ts.distractions}
+              </div>
+            </div>
+            <button onClick={handleDistracted}
+              style={{
+                marginLeft: 12, background: 'rgba(249,115,22,.12)', border: '1px solid rgba(249,115,22,.25)',
+                borderRadius: 10, padding: '8px 14px', cursor: 'pointer', fontSize: 12, fontWeight: 700,
+                color: '#f97316', fontFamily: 'Outfit,sans-serif',
+              }}>
+              + Got Distracted
+            </button>
+          </div>
+
+          {/* Controls */}
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            {isPaused ? (
+              <button className="btn-primary" style={{ justifyContent: 'center', padding: '12px 28px', fontSize: 15, fontWeight: 800 }}
+                onClick={handleResume}>
+                ▶ Resume
+              </button>
+            ) : (
+              <button className="btn-ghost" style={{ padding: '12px 28px', fontSize: 15, fontWeight: 700 }}
+                onClick={handlePause}>
+                ⏸ Pause
+              </button>
+            )}
+            <button style={{
+              background: 'rgba(239,68,68,.12)', border: '1px solid rgba(239,68,68,.25)', borderRadius: 12,
+              padding: '12px 22px', cursor: 'pointer', fontSize: 14, fontWeight: 700, color: '#f87171', fontFamily: 'Outfit,sans-serif',
+            }}
+              onClick={() => setStopConfirm(true)}>
+              ⏹ Stop
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  /* ════════════════════════════════════════════════════════════════════════
+     PHASE C — DONE / SUMMARY
+  ════════════════════════════════════════════════════════════════════════ */
+  if (ts.phase === 'done' && ts.summary) {
+    const { subject, mins, distractions, xp, completed } = ts.summary
+    const perfect = distractions === 0
+    return (
+      <div className="pg-wrap" style={{ alignItems: 'center' }}>
+        <div style={{ width: '100%', maxWidth: 480, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24, paddingTop: 20 }}>
+
+          {/* Result icon */}
+          <div style={{ fontSize: 72, lineHeight: 1, filter: 'drop-shadow(0 0 24px rgba(20,214,184,.4))' }}>
+            {completed ? '🎉' : '✅'}
+          </div>
+
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontFamily: 'Outfit,sans-serif', fontWeight: 900, fontSize: 26, color: 'var(--text)', marginBottom: 6 }}>
+              {completed ? 'Session Complete!' : 'Session Saved!'}
+            </div>
+            <div style={{ fontSize: 14, color: 'var(--text2)' }}>
+              {completed ? `You completed your full ${mins} minute session.` : `You focused for ${mins} minute${mins !== 1 ? 's' : ''}.`}
+            </div>
+          </div>
+
+          {/* Stats grid */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, width: '100%' }}>
+            {[
+              { label: 'Subject', value: subject, icon: '📚', color: 'var(--teal)' },
+              { label: 'Time Focused', value: `${mins}m`, icon: '⏱️', color: '#3b82f6' },
+              { label: 'Distractions', value: distractions, icon: '⚠️', color: distractions === 0 ? 'var(--teal)' : '#f97316' },
+            ].map((s, i) => (
+              <div key={i} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: '16px 12px', textAlign: 'center' }}>
+                <div style={{ fontSize: 22, marginBottom: 6 }}>{s.icon}</div>
+                <div style={{ fontFamily: 'Outfit,sans-serif', fontWeight: 800, fontSize: 18, color: s.color, lineHeight: 1, marginBottom: 4 }}>{s.value}</div>
+                <div style={{ fontSize: 11, color: 'var(--text3)' }}>{s.label}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* XP banner */}
+          <div style={{ width: '100%', background: 'rgba(20,214,184,.08)', border: '1px solid rgba(20,214,184,.2)', borderRadius: 14, padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <div style={{ fontFamily: 'Outfit,sans-serif', fontWeight: 800, fontSize: 24, color: 'var(--teal)', lineHeight: 1 }}>+{xp} XP</div>
+              <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>
+                {perfect ? '🌟 Perfect session — no distractions!' : distractions <= 2 ? '⭐ Good focus!' : '📈 Keep improving!'}
+              </div>
+            </div>
+            <div style={{ fontSize: 48 }}>🏆</div>
+          </div>
+
+          {/* Action buttons */}
+          <div style={{ display: 'flex', gap: 10, width: '100%' }}>
+            <button className="btn-primary" style={{ flex: 1, justifyContent: 'center', padding: '13px 20px', fontSize: 15, fontWeight: 800 }}
+              onClick={handleReset}>
+              ▶ Start Another Session
+            </button>
+            <button className="btn-ghost" style={{ padding: '13px 18px', fontSize: 14 }}
+              onClick={handleReset}>
+              ← Back
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return null
+}
+
+
+=========================================================
+10. FRONTEND PAGE (Group Study)
+File Path: \project 1\src\pages\GroupStudyPage.jsx
+=========================================================
+
+/**
+ * GroupStudyPage.jsx
+ *
+ * Full collaborative study hub with:
+ *  - Real-time socket.io room presence (join-room, leave-room, member-joined,
+ *    member-left, new-message, focus-started, focus-ended, room-closed)
+ *  - Backend-connected rooms (create, join via code, list, leave, delete)
+ *  - Backend-connected groups (create, list, delete)
+ *  - Backend-connected shared goals (create, progress update, delete)
+ *  - Live chat per room (socket.io)
+ *  - Friends online list (friendsAPI)
+ *  - Custom subject support in rooms AND goals
+ */
+
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { io as socketIO }    from 'socket.io-client'
+import { useAppContext }     from '../context/AppContext'
+import { friendsAPI, roomsAPI, groupsAPI, sharedGoalsAPI } from '../services/api'
+import { getAccessToken }    from '../services/api'
+import DeleteConfirmModal    from '../components/DeleteConfirmModal'
+import './Pages.css'
+
+/* ──────────────────────────── constants ──────────────────────────────────── */
+const SOCKET_URL = 'http://localhost:5000'
+
+const PRESET_SUBJECTS = [
+  'Mathematics','Physics','Chemistry','English','Biology',
+  'Computer Science','History','Geography','Mock Test','Revision',
+]
+const SUB_ICONS = {
+  Mathematics: '📘', Physics: '⚛️', Chemistry: '🧪', English: '📝',
+  Biology: '🧬', 'Computer Science': '💻', History: '🏛️',
+  Geography: '🌍', 'Mock Test': '📋', Revision: '🔁', General: '📚',
+}
+const subIcon = (s) => SUB_ICONS[s] || '📚'
+
+const AVATAR_COLORS = ['#14d6b8','#f7c948','#3b82f6','#a855f7','#f97316','#ef4444','#22c55e']
+const avatarColor  = (name) => AVATAR_COLORS[(name?.charCodeAt(0) || 0) % AVATAR_COLORS.length]
+const initials     = (name) => (name || '?').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
+
+const BLANK_ROOM  = { name: '', subject: '', customSubject: '', max: 6 }
+const BLANK_GROUP = { name: '', icon: '🏆' }
+const BLANK_GOAL  = { title: '', subject: '', customSubject: '', due: '' }
+
+const resolveSubject = (sub, custom) => (custom || '').trim() || sub || ''
+
+/* ──────────────────────────── socket singleton ───────────────────────────── */
+let _socket = null
+function getSocket(token) {
+  if (_socket?.connected) return _socket
+  if (_socket) { _socket.disconnect(); _socket = null }
+  if (!token) return null
+  _socket = socketIO(SOCKET_URL, {
+    auth:              { token },
+    reconnectionDelay: 1000,
+    reconnectionAttempts: 5,
+    transports:        ['websocket', 'polling'],
+  })
+  return _socket
+}
+
+/* ──────────────────────────── component ──────────────────────────────────── */
+export default function GroupStudyPage() {
+  const {
+    state,
+    addStudyRoom, deleteStudyRoom,
+    addGroup,     deleteGroup,
+    addSharedGoal, updateGoalProgress, deleteSharedGoal,
+  } = useAppContext()
+
+  const rooms       = state.studyRooms  || []
+  const groups      = state.groups      || []
+  const sharedGoals = state.sharedGoals || []
+  const myName      = state.user?.name  || 'You'
+
+  /* ── socket ref ── */
+  const socketRef   = useRef(null)
+  const [connected, setConnected] = useState(false)
+
+  /* ── active room (for chat + live presence) ── */
+  const [activeRoomId, setActiveRoomId] = useState(null)
+  const [roomPresence, setRoomPresence] = useState({}) // roomId → { count, members[] }
+  const [chatLog, setChatLog]           = useState([]) // messages for activeRoom
+  const [chatMsg, setChatMsg]           = useState('')
+  const chatEndRef = useRef(null)
+
+  /* ── friends ── */
+  const [friends, setFriends]   = useState([])
+  const [friendsLoading, setFL] = useState(false)
+
+  /* ── UI toggles ── */
+  const [tab, setTab]                   = useState('rooms')  // rooms | groups | goals
+  const [showRoomForm, setShowRoomForm] = useState(false)
+  const [showGroupForm, setShowGroupForm] = useState(false)
+  const [showGoalForm, setShowGoalForm] = useState(false)
+  const [showJoinModal, setShowJoinModal] = useState(false)
+  const [joinCode, setJoinCode]         = useState('')
+  const [joinError, setJoinError]       = useState('')
+  const [joinLoading, setJoinLoading]   = useState(false)
+  const [roomForm, setRoomForm]         = useState(BLANK_ROOM)
+  const [groupForm, setGroupForm]       = useState(BLANK_GROUP)
+  const [goalForm, setGoalForm]         = useState(BLANK_GOAL)
+  const [roomFormErr, setRoomFormErr]   = useState('')
+  const [goalFormErr, setGoalFormErr]   = useState('')
+  const [groupFormErr, setGroupFormErr] = useState('')
+
+  /* ── delete confirmations ── */
+  const [deleteRoom,  setDeleteRoom]  = useState(null)
+  const [deleteGrp,   setDeleteGrp]   = useState(null)
+  const [deleteGoal,  setDeleteGoal]  = useState(null)
+
+  /* ── group focus ── */
+  const [groupFocusOn, setGroupFocusOn] = useState(false)
+  const [focusGroup,   setFocusGroup]   = useState('')
+
+  /* ──────── Socket.io setup ──────── */
+  useEffect(() => {
+    const token = getAccessToken()
+    if (!token) return
+    const sock = getSocket(token)
+    socketRef.current = sock
+
+    sock.on('connect',    () => setConnected(true))
+    sock.on('disconnect', () => setConnected(false))
+
+    sock.on('member-joined', ({ roomId, userId }) => {
+      setRoomPresence(prev => {
+        const curr = prev[roomId] || { count: 0 }
+        return { ...prev, [roomId]: { ...curr, count: curr.count + 1 } }
+      })
+      if (roomId === activeRoomId) {
+        setChatLog(l => [...l, { sys: true, text: `${userId.slice(0,6)} joined`, ts: now() }])
+      }
+    })
+
+    sock.on('member-left', ({ roomId, userId }) => {
+      setRoomPresence(prev => {
+        const curr = prev[roomId] || { count: 1 }
+        return { ...prev, [roomId]: { ...curr, count: Math.max(0, curr.count - 1) } }
+      })
+      if (roomId === activeRoomId) {
+        setChatLog(l => [...l, { sys: true, text: `${userId.slice(0,6)} left`, ts: now() }])
+      }
+    })
+
+    sock.on('room-updated', ({ roomId, memberCount }) => {
+      setRoomPresence(prev => ({ ...prev, [roomId]: { ...prev[roomId], count: memberCount } }))
+    })
+
+    sock.on('room-closed', ({ roomId }) => {
+      if (roomId === activeRoomId) setActiveRoomId(null)
+      setChatLog([])
+    })
+
+    sock.on('new-message', ({ roomId, userId, text, timestamp }) => {
+      if (roomId !== activeRoomId) return
+      setChatLog(l => [...l, {
+        from:  userId === sock.data?.userId ? 'You' : userId.slice(0, 8),
+        mine:  userId === sock.data?.userId,
+        text,
+        ts:    fmtTime(timestamp),
+        color: avatarColor(userId),
+        init:  userId.slice(0, 2).toUpperCase(),
+      }])
+    })
+
+    sock.on('focus-started', ({ userId, subject }) => {
+      if (userId !== sock.data?.userId)
+        setChatLog(l => [...l, { sys: true, text: `${userId.slice(0,6)} started focusing on ${subject}`, ts: now() }])
+    })
+
+    return () => {
+      // Don't fully disconnect — keep for navigation between pages
+    }
+  }, [activeRoomId])
+
+  /* scroll chat to bottom */
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [chatLog])
+
+  /* load friends */
+  useEffect(() => {
+    setFL(true)
+    friendsAPI.list()
+      .then(res => setFriends(res?.data || []))
+      .catch(() => setFriends([]))
+      .finally(() => setFL(false))
+  }, [])
+
+  /* ──────── helpers ──────── */
+  const now     = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const fmtTime = (ts) => ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : now()
+
+  /* ──────── join a room (socket + API) ──────── */
+  const enterRoom = useCallback((roomId) => {
+    if (activeRoomId === roomId) return
+    if (activeRoomId && socketRef.current) {
+      socketRef.current.emit('leave-room', { roomId: activeRoomId })
+    }
+    setActiveRoomId(roomId)
+    setChatLog([])
+    if (socketRef.current) {
+      socketRef.current.emit('join-room', { roomId })
+    }
+  }, [activeRoomId])
+
+  const leaveActiveRoom = useCallback(() => {
+    if (!activeRoomId) return
+    if (socketRef.current) socketRef.current.emit('leave-room', { roomId: activeRoomId })
+    setActiveRoomId(null)
+    setChatLog([])
+  }, [activeRoomId])
+
+  /* ──────── send chat ──────── */
+  const sendChat = () => {
+    if (!chatMsg.trim() || !activeRoomId || !socketRef.current) return
+    socketRef.current.emit('chat-message', { roomId: activeRoomId, text: chatMsg.trim() })
+    // Optimistic: add locally (socket will echo back via new-message)
+    setChatLog(l => [...l, { from: 'You', mine: true, text: chatMsg.trim(), ts: now(), color: '#14d6b8', init: initials(myName) }])
+    setChatMsg('')
+  }
+
+  /* ──────── create room ──────── */
+  const handleCreateRoom = () => {
+    const finalSub = resolveSubject(roomForm.subject, roomForm.customSubject)
+    if (!roomForm.name.trim()) { setRoomFormErr('Room name is required.'); return }
+    if (!finalSub) { setRoomFormErr('Please select or type a subject.'); return }
+    setRoomFormErr('')
+    addStudyRoom({ name: roomForm.name.trim(), subject: finalSub, max: parseInt(roomForm.max) || 6 })
+    setRoomForm(BLANK_ROOM)
+    setShowRoomForm(false)
+  }
+
+  /* ──────── join room by code ──────── */
+  const handleJoinByCode = async () => {
+    if (!joinCode.trim()) { setJoinError('Enter a room code.'); return }
+    setJoinLoading(true)
+    setJoinError('')
+    try {
+      const res = await roomsAPI.join(joinCode.trim().toUpperCase())
+      if (res?.data) {
+        // Refresh rooms list by re-fetching from context doesn't exist,
+        // so manually add to local state via AppContext workaround:
+        addStudyRoom({ ...res.data, _alreadyFromServer: true })
+        setShowJoinModal(false)
+        setJoinCode('')
+      }
+    } catch (err) {
+      setJoinError(err.message || 'Room not found. Check the code and try again.')
+    } finally {
+      setJoinLoading(false)
+    }
+  }
+
+  /* ──────── leave room (DB) ──────── */
+  const handleLeaveRoom = async (roomId) => {
+    leaveActiveRoom()
+    try { await roomsAPI.leave(roomId) } catch { /* already left or host */ }
+    deleteStudyRoom(roomId)
+  }
+
+  /* ──────── create group ──────── */
+  const handleCreateGroup = () => {
+    if (!groupForm.name.trim()) { setGroupFormErr('Group name is required.'); return }
+    setGroupFormErr('')
+    addGroup({ name: groupForm.name.trim(), icon: groupForm.icon || '🏆' })
+    setGroupForm(BLANK_GROUP)
+    setShowGroupForm(false)
+  }
+
+  /* ──────── add shared goal ──────── */
+  const handleAddGoal = () => {
+    const finalSub = resolveSubject(goalForm.subject, goalForm.customSubject)
+    if (!goalForm.title.trim()) { setGoalFormErr('Title is required.'); return }
+    if (!goalForm.due)          { setGoalFormErr('Please pick a due date.'); return }
+    if (!finalSub)              { setGoalFormErr('Please select or type a subject.'); return }
+    setGoalFormErr('')
+    const groupId = groups[0]?.id
+    addSharedGoal({
+      title:   goalForm.title.trim(),
+      subject: finalSub,
+      icon:    subIcon(finalSub),
+      color:   '#14d6b8',
+      due:     goalForm.due,
+      groupId,
+    })
+    setGoalForm(BLANK_GOAL)
+    setShowGoalForm(false)
+  }
+
+  /* ──────── group focus toggle ──────── */
+  const handleToggleGroupFocus = () => {
+    const room = rooms.find(r => r.id === activeRoomId)
+    if (!groupFocusOn && socketRef.current && activeRoomId) {
+      socketRef.current.emit('start-focus', {
+        roomId:  activeRoomId,
+        subject: room?.subject || 'General',
+        mode:    'Pomodoro',
+      })
+    }
+    setGroupFocusOn(v => !v)
+  }
+
+  /* ──────── derived ──────── */
+  const liveCount    = rooms.filter(r => r.status === 'live').length
+  const activeRoom   = rooms.find(r => r.id === activeRoomId)
+  const onlineCount  = friends.filter(f => f.isOnline).length
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     RENDER
+  ══════════════════════════════════════════════════════════════════════════ */
+  return (
+    <div className="pg-wrap">
+      {/* ── Delete modals ── */}
+      <DeleteConfirmModal open={!!deleteRoom} itemType="room"
+        onConfirm={() => { deleteStudyRoom(deleteRoom); if (activeRoomId === deleteRoom) setActiveRoomId(null); setDeleteRoom(null) }}
+        onCancel={() => setDeleteRoom(null)} />
+      <DeleteConfirmModal open={!!deleteGrp} itemType="group"
+        onConfirm={() => { deleteGroup(deleteGrp); setDeleteGrp(null) }}
+        onCancel={() => setDeleteGrp(null)} />
+      <DeleteConfirmModal open={!!deleteGoal} itemType="goal"
+        onConfirm={() => { deleteSharedGoal(deleteGoal); setDeleteGoal(null) }}
+        onCancel={() => setDeleteGoal(null)} />
+
+      {/* ── Header ── */}
+      <div className="pg-header">
+        <div>
+          <h1 className="pg-title">👥 Group <span className="gradient-text">Study</span></h1>
+          <p className="pg-sub">
+            Collaborate in real-time · Shared goals · Live sessions
+            {connected
+              ? <span style={{ marginLeft: 10, fontSize: 11, color: 'var(--teal)', background: 'rgba(20,214,184,.1)', padding: '2px 10px', borderRadius: 20 }}>🟢 Live</span>
+              : <span style={{ marginLeft: 10, fontSize: 11, color: 'var(--text3)', background: 'rgba(255,255,255,.05)', padding: '2px 10px', borderRadius: 20 }}>⚫ Offline</span>
+            }
+          </p>
+        </div>
+        <div className="pg-actions">
+          <button className="btn-ghost" onClick={() => { setShowJoinModal(true); setJoinCode(''); setJoinError('') }}>
+            🔑 Join Room
+          </button>
+          <button className="btn-primary" onClick={() => { setShowRoomForm(s => !s); setRoomFormErr('') }}>
+            {showRoomForm ? '✕ Cancel' : '+ Create Room'}
+          </button>
+        </div>
+      </div>
+
+      {/* ── Stats row ── */}
+      <div className="pg-grid-4">
+        {[
+          { l: 'Active Rooms',  v: rooms.length,       icon: '🏠', color: 'var(--teal)' },
+          { l: 'Study Groups',  v: groups.length,      icon: '⚡', color: '#f7c948'     },
+          { l: 'Shared Goals',  v: sharedGoals.length, icon: '🎯', color: '#a855f7'     },
+          { l: 'Friends Online',v: onlineCount,        icon: '🟢', color: '#22c55e'     },
+        ].map(s => (
+          <div key={s.l} className="mini-stat">
+            <div className="mini-stat-val" style={{ color: s.color }}>{s.icon} {s.v}</div>
+            <div className="mini-stat-lbl">{s.l}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* ── Join Modal ── */}
+      {showJoinModal && (
+        <div className="gs-modal-overlay" onClick={() => setShowJoinModal(false)}>
+          <div className="gs-modal" onClick={e => e.stopPropagation()}>
+            <div className="pg-card-header">
+              <span className="pg-card-title">🔑 Join a Study Room</span>
+              <button className="btn-icon" onClick={() => setShowJoinModal(false)}>×</button>
+            </div>
+            <p style={{ fontSize: 13, color: 'var(--text3)', margin: '0 0 14px' }}>
+              Enter the room code shared by your friend. Codes look like <b style={{ color: 'var(--teal)' }}>PHY-4821</b>.
+            </p>
+            <input className="settings-input"
+              placeholder="Paste room code here..."
+              value={joinCode}
+              onChange={e => { setJoinCode(e.target.value.toUpperCase()); setJoinError('') }}
+              onKeyDown={e => e.key === 'Enter' && handleJoinByCode()} />
+            {joinError && <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 6 }}>⚠ {joinError}</div>}
+            <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+              <button className="btn-primary" style={{ flex: 1, justifyContent: 'center' }}
+                onClick={handleJoinByCode} disabled={joinLoading}>
+                {joinLoading ? 'Joining…' : 'Join Room'}
+              </button>
+              <button className="btn-ghost" onClick={() => setShowJoinModal(false)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Create Room Form ── */}
+      {showRoomForm && (
+        <div className="pg-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="pg-card-header">
+            <span className="pg-card-title">🏠 Create Study Room</span>
+            <span style={{ fontSize: 11, color: 'var(--teal)', background: 'rgba(20,214,184,.1)', padding: '3px 10px', borderRadius: 20 }}>
+              A room code will be auto-generated
+            </span>
+          </div>
+          {roomFormErr && <div style={{ fontSize: 12, color: 'var(--red)' }}>⚠ {roomFormErr}</div>}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ flex: 2, minWidth: 160 }}>
+              <label className="settings-label">Room Name *</label>
+              <input className="settings-input" placeholder="e.g. JEE Physics Grind"
+                value={roomForm.name}
+                onChange={e => setRoomForm(f => ({ ...f, name: e.target.value }))} />
+            </div>
+            <div style={{ flex: 1, minWidth: 100 }}>
+              <label className="settings-label">Max Members</label>
+              <input className="settings-input" type="number" min={2} max={50}
+                value={roomForm.max}
+                onChange={e => setRoomForm(f => ({ ...f, max: e.target.value }))} />
+            </div>
+          </div>
+          {/* Subject — dropdown + custom */}
+          <div>
+            <label className="settings-label">Subject *</label>
+            <select className="settings-input" value={roomForm.subject}
+              onChange={e => setRoomForm(f => ({ ...f, subject: e.target.value, customSubject: '' }))}>
+              <option value="">— pick a subject —</option>
+              {PRESET_SUBJECTS.map(s => <option key={s}>{s}</option>)}
+            </select>
+            <input className="settings-input" style={{ marginTop: 8, fontSize: 13 }}
+              placeholder="Or type custom subject (e.g. DBMS, OS Lab, AI...)"
+              value={roomForm.customSubject}
+              onChange={e => setRoomForm(f => ({ ...f, customSubject: e.target.value }))} />
+            {resolveSubject(roomForm.subject, roomForm.customSubject) && (
+              <div style={{ fontSize: 11, color: 'var(--teal)', fontStyle: 'italic', marginTop: 4 }}>
+                ✓ Subject: <b>{resolveSubject(roomForm.subject, roomForm.customSubject)}</b>
+              </div>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn-primary" style={{ padding: '8px 20px' }} onClick={handleCreateRoom}>
+              Create Room
+            </button>
+            <button className="btn-ghost" style={{ padding: '8px 16px' }}
+              onClick={() => { setShowRoomForm(false); setRoomFormErr('') }}>Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Tab navigation ── */}
+      <div className="tabs-row" style={{ borderBottom: '1px solid var(--border)', paddingBottom: 6 }}>
+        {[['rooms','🏠 Rooms'], ['groups','⚡ Groups'], ['goals','🎯 Goals'], ['friends','👥 Friends']].map(([v, label]) => (
+          <button key={v} className={`tab-btn${tab === v ? ' active' : ''}`} onClick={() => setTab(v)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* ═══════════════════════════════ ROOMS TAB ═════════════════════════════ */}
+      {tab === 'rooms' && (
+        <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+
+          {/* Room list */}
+          <div style={{ flex: 2, minWidth: 300, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="pg-card-header" style={{ padding: '4px 0' }}>
+              <span className="pg-card-title">🏠 Active Study Rooms</span>
+              <span className="chip chip-teal">{liveCount} live now</span>
+            </div>
+
+            {rooms.length === 0 ? (
+              <div className="pg-card">
+                <div className="empty-state">
+                  <span className="empty-icon">🏠</span>
+                  <span className="empty-text">No rooms yet. Create one or join with a code!</span>
+                  <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                    <button className="btn-primary" onClick={() => setShowRoomForm(true)}>+ Create Room</button>
+                    <button className="btn-ghost" onClick={() => setShowJoinModal(true)}>🔑 Join Room</button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              rooms.map(r => {
+                const isActive  = activeRoomId === r.id
+                const presence  = roomPresence[r.id]
+                const liveCount = presence?.count ?? r.memberCount ?? r.members ?? 1
+                return (
+                  <div key={r.id} className={`pg-card${isActive ? ' glow-card' : ''}`} style={{
+                    border: isActive ? '1.5px solid rgba(20,214,184,.4)' : '1px solid var(--border)',
+                    background: isActive ? 'rgba(20,214,184,.03)' : undefined,
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 10 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span style={{ fontSize: 26 }}>{subIcon(r.subject)}</span>
+                        <div>
+                          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', lineHeight: 1.2 }}>{r.name}</div>
+                          <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 3 }}>
+                            {r.subject} · Code:{' '}
+                            <span style={{ color: 'var(--teal)', fontWeight: 700, letterSpacing: 1 }}>{r.code}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        {r.status === 'live' && <span className="chip chip-red" style={{ fontSize: 10 }}>🔴 Live</span>}
+                        {isActive && <span className="chip chip-teal" style={{ fontSize: 10 }}>● Active</span>}
+                        <button onClick={() => navigator.clipboard?.writeText(r.code)}
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, color: 'var(--text3)' }}
+                          title="Copy code">📋</button>
+                        <button onClick={() => setDeleteRoom(r.id)}
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 14 }}
+                          title="Delete">🗑️</button>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        {Array.from({ length: Math.min(liveCount, 5) }).map((_, i) => (
+                          <div key={i} style={{ width: 26, height: 26, borderRadius: '50%', background: AVATAR_COLORS[i % AVATAR_COLORS.length] + '30', border: `1.5px solid ${AVATAR_COLORS[i % AVATAR_COLORS.length]}60`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700, color: AVATAR_COLORS[i % AVATAR_COLORS.length], marginLeft: i === 0 ? 0 : -6 }}>
+                            {String.fromCharCode(65 + i)}
+                          </div>
+                        ))}
+                        <span style={{ fontSize: 11, color: 'var(--text3)', marginLeft: 8 }}>
+                          {isActive ? liveCount : (r.memberCount || 1)}/{r.max || 10} members
+                        </span>
+                      </div>
+                      {r.host?.name && <span style={{ fontSize: 11, color: 'var(--text3)' }}>host: {r.host.name}</span>}
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      {isActive ? (
+                        <button className="btn-ghost" style={{ flex: 1, justifyContent: 'center', fontSize: 12 }}
+                          onClick={leaveActiveRoom}>
+                          ✕ Leave Room
+                        </button>
+                      ) : (
+                        <button className="btn-primary" style={{ flex: 1, justifyContent: 'center', fontSize: 12 }}
+                          onClick={() => enterRoom(r.id)}>
+                          ▶ Enter Room
+                        </button>
+                      )}
+                      <button className="btn-ghost" style={{ fontSize: 12, padding: '7px 12px' }}
+                        onClick={() => handleLeaveRoom(r.id)}>
+                        Leave
+                      </button>
+                    </div>
+                  </div>
+                )
+              })
+            )}
+          </div>
+
+          {/* Live chat panel */}
+          <div style={{ flex: 1.2, minWidth: 280, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {activeRoom ? (
+              <div className="pg-card" style={{ display: 'flex', flexDirection: 'column', gap: 0, overflow: 'hidden' }}>
+                <div className="pg-card-header" style={{ marginBottom: 12 }}>
+                  <span className="pg-card-title">💬 {activeRoom.name}</span>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <span style={{ fontSize: 11, color: 'var(--teal)', background: 'rgba(20,214,184,.1)', padding: '2px 8px', borderRadius: 20 }}>
+                      🟢 {roomPresence[activeRoomId]?.count ?? 1} online
+                    </span>
+                  </div>
+                </div>
+
+                {/* Group focus toggle */}
+                <button style={{ marginBottom: 10, width: '100%', fontFamily: 'Outfit,sans-serif', fontWeight: 700, fontSize: 12, padding: '8px', borderRadius: 10, cursor: 'pointer', background: groupFocusOn ? 'rgba(239,68,68,.12)' : 'rgba(20,214,184,.1)', border: groupFocusOn ? '1px solid rgba(239,68,68,.3)' : '1px solid rgba(20,214,184,.25)', color: groupFocusOn ? '#f87171' : 'var(--teal)' }}
+                  onClick={handleToggleGroupFocus}>
+                  {groupFocusOn ? '⏸ Stop Group Focus' : '▶ Start Group Focus Session'}
+                </button>
+
+                {/* Chat log */}
+                <div style={{ flex: 1, maxHeight: 300, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingRight: 4 }}>
+                  {chatLog.length === 0 && (
+                    <div style={{ fontSize: 12, color: 'var(--text3)', textAlign: 'center', padding: '20px 0' }}>
+                      No messages yet — say hello! 👋
+                    </div>
+                  )}
+                  {chatLog.map((c, i) =>
+                    c.sys ? (
+                      <div key={i} style={{ textAlign: 'center', fontSize: 11, color: 'var(--text3)', fontStyle: 'italic', padding: '2px 0' }}>
+                        {c.text} · {c.ts}
+                      </div>
+                    ) : (
+                      <div key={i} style={{ display: 'flex', gap: 7, alignItems: 'flex-start', flexDirection: c.mine ? 'row-reverse' : 'row' }}>
+                        <div style={{ width: 26, height: 26, borderRadius: '50%', background: c.color + '25', border: `1.5px solid ${c.color}50`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: c.color, flexShrink: 0 }}>
+                          {c.init}
+                        </div>
+                        <div style={{ maxWidth: '72%' }}>
+                          <div style={{ fontSize: 10, color: 'var(--text3)', marginBottom: 2, textAlign: c.mine ? 'right' : 'left' }}>
+                            {c.from} · {c.ts}
+                          </div>
+                          <div style={{ fontSize: 13, color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: c.mine ? '12px 12px 4px 12px' : '12px 12px 12px 4px', padding: '8px 12px', lineHeight: 1.5 }}>
+                            {c.text}
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  )}
+                  <div ref={chatEndRef} />
+                </div>
+
+                {/* Chat input */}
+                <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
+                  <input className="settings-input" style={{ flex: 1, fontSize: 13 }}
+                    placeholder="Type a message…"
+                    value={chatMsg}
+                    onChange={e => setChatMsg(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && sendChat()} />
+                  <button className="btn-primary" style={{ padding: '9px 14px', fontSize: 13 }} onClick={sendChat}>↑</button>
+                </div>
+              </div>
+            ) : (
+              <div className="pg-card">
+                <div className="empty-state" style={{ padding: '30px 0' }}>
+                  <span className="empty-icon">💬</span>
+                  <span className="empty-text">Enter a room to start chatting live with your study group.</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ══════════════════════════════ GROUPS TAB ════════════════════════════ */}
+      {tab === 'groups' && (
+        <>
+          {/* Create group form */}
+          <div className="pg-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="pg-card-header">
+              <span className="pg-card-title">⚡ My Study Groups</span>
+              <button className="btn-primary" style={{ padding: '6px 12px', fontSize: 11 }}
+                onClick={() => { setShowGroupForm(s => !s); setGroupFormErr('') }}>
+                {showGroupForm ? '✕ Cancel' : '+ New Group'}
+              </button>
+            </div>
+            {showGroupForm && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px', background: 'var(--surface)', borderRadius: 10, border: '1px solid var(--border)' }}>
+                {groupFormErr && <div style={{ fontSize: 12, color: 'var(--red)' }}>⚠ {groupFormErr}</div>}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <input className="settings-input" style={{ flex: 2, minWidth: 160 }}
+                    placeholder="Group name e.g. JEE Toppers 2026"
+                    value={groupForm.name}
+                    onChange={e => setGroupForm(f => ({ ...f, name: e.target.value }))} />
+                  <input className="settings-input" style={{ flex: 0.5, minWidth: 60 }}
+                    placeholder="Icon 🏆"
+                    value={groupForm.icon}
+                    onChange={e => setGroupForm(f => ({ ...f, icon: e.target.value }))} />
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button className="btn-primary" style={{ padding: '8px 20px' }} onClick={handleCreateGroup}>Create Group</button>
+                  <button className="btn-ghost" style={{ padding: '8px 14px' }} onClick={() => setShowGroupForm(false)}>Cancel</button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {groups.length === 0 ? (
+            <div className="pg-card">
+              <div className="empty-state">
+                <span className="empty-icon">👥</span>
+                <span className="empty-text">No groups yet. Create your first study group!</span>
+                <button className="btn-primary" onClick={() => setShowGroupForm(true)}>+ Create Group</button>
+              </div>
+            </div>
+          ) : (
+            <div className="pg-grid-2" style={{ gap: 14 }}>
+              {groups.map(g => (
+                <div key={g.id} className="pg-card">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+                    <div style={{ width: 48, height: 48, borderRadius: 14, background: 'rgba(20,214,184,.12)', border: '1px solid rgba(20,214,184,.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, flexShrink: 0 }}>
+                      {g.icon || '🏆'}
+                    </div>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>{g.name}</div>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <span className="chip chip-teal" style={{ fontSize: 10 }}>
+                          👥 {g.memberCount ?? g.members?.length ?? 1} members
+                        </span>
+                        <span className="chip chip-green" style={{ fontSize: 10 }}>
+                          🎯 {sharedGoals.filter(sg => sg.groupId === g.id).length} goals
+                        </span>
+                      </div>
+                    </div>
+                    <button onClick={() => setDeleteGrp(g.id)}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 14 }}>🗑️</button>
+                  </div>
+                  <button className="btn-ghost" style={{ width: '100%', justifyContent: 'center', fontSize: 12 }}
+                    onClick={() => { setTab('goals'); setGoalForm(f => ({ ...f })) }}>
+                    View Goals →
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ══════════════════════════════ GOALS TAB ═════════════════════════════ */}
+      {tab === 'goals' && (
+        <>
+          <div className="pg-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="pg-card-header">
+              <span className="pg-card-title">🎯 Shared Goals</span>
+              <button className="btn-ghost" style={{ padding: '5px 12px', fontSize: 11 }}
+                onClick={() => { setShowGoalForm(s => !s); setGoalFormErr('') }}>
+                {showGoalForm ? '✕ Cancel' : '+ Add Goal'}
+              </button>
+            </div>
+
+            {showGoalForm && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px', background: 'var(--surface)', borderRadius: 10, border: '1px solid var(--border)' }}>
+                {goalFormErr && <div style={{ fontSize: 12, color: 'var(--red)' }}>⚠ {goalFormErr}</div>}
+                {groups.length === 0 && (
+                  <div style={{ fontSize: 12, color: '#f7c948', background: 'rgba(247,201,72,.1)', padding: '8px 12px', borderRadius: 8 }}>
+                    ⚡ You need a study group first. <button className="btn-ghost" style={{ fontSize: 11, padding: '2px 8px', marginLeft: 6 }} onClick={() => setTab('groups')}>Create Group →</button>
+                  </div>
+                )}
+                <input className="settings-input" placeholder="Goal title e.g. Finish Thermodynamics"
+                  value={goalForm.title}
+                  onChange={e => setGoalForm(f => ({ ...f, title: e.target.value }))} />
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <div style={{ flex: 1 }}>
+                    <select className="settings-input" value={goalForm.subject}
+                      onChange={e => setGoalForm(f => ({ ...f, subject: e.target.value, customSubject: '' }))}>
+                      <option value="">— subject —</option>
+                      {PRESET_SUBJECTS.map(s => <option key={s}>{s}</option>)}
+                    </select>
+                    <input className="settings-input" style={{ marginTop: 6, fontSize: 13 }}
+                      placeholder="Or type custom subject..."
+                      value={goalForm.customSubject}
+                      onChange={e => setGoalForm(f => ({ ...f, customSubject: e.target.value }))} />
+                  </div>
+                  <input className="settings-input" type="date" style={{ flex: 1 }}
+                    value={goalForm.due}
+                    onChange={e => setGoalForm(f => ({ ...f, due: e.target.value }))} />
+                </div>
+                {resolveSubject(goalForm.subject, goalForm.customSubject) && (
+                  <div style={{ fontSize: 11, color: 'var(--teal)', fontStyle: 'italic' }}>
+                    ✓ Subject: <b>{resolveSubject(goalForm.subject, goalForm.customSubject)}</b>
+                  </div>
+                )}
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button className="btn-primary" style={{ padding: '8px 20px' }} onClick={handleAddGoal}>Add Goal</button>
+                  <button className="btn-ghost" style={{ padding: '8px 14px' }} onClick={() => setShowGoalForm(false)}>Cancel</button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {sharedGoals.length === 0 ? (
+            <div className="pg-card">
+              <div className="empty-state">
+                <span className="empty-icon">🎯</span>
+                <span className="empty-text">No shared goals yet. Add one for your study group!</span>
+                <button className="btn-primary" onClick={() => setShowGoalForm(true)}>+ Add Goal</button>
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {sharedGoals.map(g => (
+                <div key={g.id} className="pg-card">
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span style={{ fontSize: 22 }}>{g.icon || subIcon(g.subject)}</span>
+                      <div>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', lineHeight: 1.2 }}>{g.title}</div>
+                        <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>
+                          {g.subject} · Due: <b style={{ color: g.pct >= 100 ? 'var(--teal)' : 'var(--text2)' }}>{g.due || '—'}</b>
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <span style={{ fontFamily: 'Outfit,sans-serif', fontWeight: 800, fontSize: 20, color: g.pct >= 100 ? 'var(--teal)' : '#f7c948' }}>{g.pct || 0}%</span>
+                      <button onClick={() => updateGoalProgress(g.id, (g.pct || 0) + 10)}
+                        style={{ background: 'rgba(20,214,184,.12)', border: '1px solid rgba(20,214,184,.25)', borderRadius: 8, padding: '5px 10px', cursor: 'pointer', fontSize: 12, fontWeight: 700, color: 'var(--teal)', fontFamily: 'Outfit,sans-serif' }}
+                        title="+10% progress">
+                        +10%
+                      </button>
+                      <button onClick={() => setDeleteGoal(g.id)}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', fontSize: 14 }}>🗑️</button>
+                    </div>
+                  </div>
+                  <div className="prog-track">
+                    <div className="prog-fill" style={{ width: `${g.pct || 0}%`, background: g.pct >= 100 ? 'var(--teal)' : (g.color || '#a855f7'), transition: 'width .5s ease' }} />
+                  </div>
+                  {g.pct >= 100 && (
+                    <div style={{ fontSize: 12, color: 'var(--teal)', marginTop: 6, fontWeight: 700 }}>🎉 Goal completed!</div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ═══════════════════════════ FRIENDS TAB ══════════════════════════════ */}
+      {tab === 'friends' && (
+        <>
+          <div className="pg-card">
+            <div className="pg-card-header" style={{ marginBottom: 14 }}>
+              <span className="pg-card-title">🟢 Friends Online</span>
+              <span style={{ fontSize: 12, color: 'var(--text3)' }}>{onlineCount} of {friends.length} online</span>
+            </div>
+
+            {friendsLoading ? (
+              <div style={{ fontSize: 13, color: 'var(--text3)', textAlign: 'center', padding: '20px 0' }}>Loading friends…</div>
+            ) : friends.length === 0 ? (
+              <div className="empty-state">
+                <span className="empty-icon">👥</span>
+                <span className="empty-text">No friends yet. Add friends to see who's studying online!</span>
+              </div>
+            ) : (
+              <div className="list-items">
+                {friends.map(f => {
+                  const name  = f.friend?.name || f.name || 'Friend'
+                  const color = avatarColor(name)
+                  return (
+                    <div key={f.id} className="list-item">
+                      <div style={{ width: 40, height: 40, borderRadius: '50%', background: color + '25', border: `2px solid ${color}50`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 800, color, flexShrink: 0, position: 'relative' }}>
+                        {initials(name)}
+                        <div style={{ position: 'absolute', bottom: -2, right: -2, width: 10, height: 10, borderRadius: '50%', background: f.isOnline ? '#22c55e' : '#6b7280', border: '2px solid var(--card)' }} />
+                      </div>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>{name}</div>
+                        <div style={{ fontSize: 11, color: f.isOnline ? '#22c55e' : 'var(--text3)' }}>
+                          {f.isOnline ? '● Online'
+                            : f.lastSeen ? `Last seen ${new Date(f.lastSeen).toLocaleDateString()}`
+                            : 'Offline'}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        {activeRoomId && rooms.find(r => r.id === activeRoomId) && (
+                          <button className="btn-ghost" style={{ fontSize: 11, padding: '5px 10px' }}
+                            onClick={() => navigator.clipboard?.writeText(rooms.find(r => r.id === activeRoomId)?.code || '')}>
+                            📋 Share Code
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Friends online empty hints */}
+          <div className="pg-card" style={{ background: 'rgba(20,214,184,.03)', border: '1px solid rgba(20,214,184,.15)' }}>
+            <div className="pg-card-header">
+              <span className="pg-card-title">💡 Invite Friends</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {[
+                { e: '🔑', t: 'Share your room code with a friend to let them join instantly' },
+                { e: '👥', t: 'Create a study group to track shared goals together' },
+                { e: '📲', t: 'Friends can join via the "Join Room" button with your code' },
+                { e: '🟢', t: 'Online status updates live when friends are in the same room' },
+              ].map((tip, i) => (
+                <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                  <span style={{ fontSize: 18 }}>{tip.e}</span>
+                  <span style={{ fontSize: 12, color: 'var(--text2)' }}>{tip.t}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

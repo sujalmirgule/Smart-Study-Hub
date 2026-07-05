@@ -1,0 +1,764 @@
+// This is your Prisma schema file
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum TaskPriority {
+  low
+  medium
+  high
+}
+
+enum TaskStatus {
+  pending
+  in_progress
+  done
+}
+
+enum AssignmentStatus {
+  pending
+  submitted
+  graded
+  missed
+}
+
+enum FocusMode {
+  pomodoro
+  custom
+  deep_focus
+  short_break
+  long_break
+}
+
+enum DayOfWeek {
+  Mon
+  Tue
+  Wed
+  Thu
+  Fri
+  Sat
+  Sun
+}
+
+enum ScheduleStatus {
+  done
+  active
+  upcoming
+  break
+}
+
+enum RoomStatus {
+  open
+  live
+  closed
+}
+
+enum ResourceType {
+  video
+  book
+  pdf
+  link
+  note
+}
+
+enum ChatRole {
+  user
+  assistant
+}
+
+enum QuizType {
+  mcq
+  flashcard
+  short
+}
+
+enum FriendRequestStatus {
+  pending
+  accepted
+  rejected
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// User & Auth
+// ─────────────────────────────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String?  @default("Student")
+  goal         String?
+  phone        String?
+  level        String?  @default("General")
+  avatarUrl    String?
+  theme        String   @default("dark")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  settings           UserSettings?
+  refreshTokens      RefreshToken[]
+  subjects           Subject[]
+  tasks              Task[]
+  assignments        Assignment[]
+  exams              Exam[]
+  notes              Note[]
+  focusSessions      FocusSession[]
+  plannerBlocks      PlannerBlock[]
+  plannerEntries     PlannerEntry[]
+  scheduleItems      ScheduleItem[]
+  alerts             Alert[]
+  hostedRooms        StudyRoom[]         @relation("RoomHost")
+  roomMemberships    StudyRoomMember[]
+  hostedGroups       Group[]             @relation("GroupHost")
+  groupMemberships   GroupMember[]
+  savedResources     SavedResource[]
+  chatMessages       ChatMessage[]
+  generatedTimetable GeneratedTimetable?
+  revisionPlans      RevisionPlan[]
+  quizSets           QuizSet[]
+  userStats          UserStats?
+  userAchievements   UserAchievement[]
+  questProgress      UserQuestProgress[]
+  sentRequests       FriendRequest[]     @relation("Sender")
+  receivedRequests   FriendRequest[]     @relation("Receiver")
+  friendships1       Friendship[]        @relation("User1")
+  friendships2       Friendship[]        @relation("User2")
+  notifications      Notification[]
+
+  @@map("users")
+}
+
+model UserSettings {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  dailyGoalHours    Int      @default(6)
+  dailyGoalSessions Int      @default(8)
+  weeklyTargetHours Int      @default(40)
+  notifications     Boolean  @default(true)
+  reminders         Boolean  @default(true)
+  examAlerts        Boolean  @default(true)
+  weeklyReport      Boolean  @default(false)
+  focusDND          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Subjects
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Subject {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  color     String   @default("#14d6b8")
+  icon      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks       Task[]
+  assignments Assignment[]
+  exams       Exam[]
+  resources   SavedResource[]
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("subjects")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tasks
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Task {
+  id               String       @id @default(cuid())
+  userId           String
+  subjectId        String?
+  subject          String       @default("General")
+  title            String
+  description      String?
+  due              DateTime?
+  priority         TaskPriority @default(medium)
+  progress         Int          @default(0)
+  done             Boolean      @default(false)
+  status           TaskStatus   @default(pending)
+  estimatedMinutes Int?
+  actualMinutes    Int?
+  completedAt      DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectRef Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([userId, due])
+  @@index([userId, status])
+  @@index([userId, createdAt])
+  @@map("tasks")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Assignments
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Assignment {
+  id             String           @id @default(cuid())
+  userId         String
+  subjectId      String?
+  subject        String           @default("General")
+  title          String
+  description    String?
+  assignedDate   DateTime?
+  dueDate        DateTime?
+  status         AssignmentStatus @default(pending)
+  submissionType String?
+  marksTotal     Float?
+  marksScored    Float?
+  notes          String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectRef Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([userId, status])
+  @@index([userId, dueDate])
+  @@map("assignments")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Exams
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Exam {
+  id        String   @id @default(cuid())
+  userId    String
+  subjectId String?
+  subject   String
+  date      DateTime
+  icon      String?  @default("📚")
+  prep      Int      @default(0)
+  chapters  Int      @default(0)
+  done      Int      @default(0)
+  topics    String[] @default([])
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectRef Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([userId, date])
+  @@map("exams")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Notes
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Note {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  body      String   @default("")
+  pinned    Boolean  @default(false)
+  color     String   @default("#14d6b8")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, pinned])
+  @@index([userId, createdAt])
+  @@map("notes")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Focus Sessions
+// ─────────────────────────────────────────────────────────────────────────────
+
+model FocusSession {
+  id              String    @id @default(cuid())
+  userId          String
+  subject         String
+  mode            FocusMode @default(pomodoro)
+  plannedMinutes  Int?
+  mins            Int       @default(0)
+  startedAt       DateTime  @default(now())
+  endedAt         DateTime?
+  pausedSeconds   Int       @default(0)
+  completed       Boolean   @default(false)
+  manuallyStopped Boolean   @default(false)
+  date            DateTime  @default(now()) @db.Date
+  distracted      Boolean   @default(false)
+  distractionCount Int      @default(0)
+  createdAt       DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, date])
+  @@index([userId, createdAt])
+  @@map("focus_sessions")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Planner Blocks (weekly template)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model PlannerBlock {
+  id        String    @id @default(cuid())
+  userId    String
+  day       DayOfWeek
+  time      String
+  subject   String
+  topic     String?   @default("")
+  cls       String?   @default("block-default")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day, time])
+  @@index([userId])
+  @@index([userId, day])
+  @@map("planner_blocks")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Planner Entries (per-date instances)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model PlannerEntry {
+  id          String   @id @default(cuid())
+  userId      String
+  dateKey     String
+  title       String
+  description String?
+  type        String?
+  isCompleted Boolean  @default(false)
+  orderIndex  Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, dateKey])
+  @@map("planner_entries")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Schedule Items
+// ─────────────────────────────────────────────────────────────────────────────
+
+model ScheduleItem {
+  id        String         @id @default(cuid())
+  userId    String
+  time      String
+  subject   String
+  topic     String?        @default("")
+  tag       String?        @default("")
+  status    ScheduleStatus @default(upcoming)
+  day       String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, day])
+  @@map("schedule_items")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Study Rooms
+// ─────────────────────────────────────────────────────────────────────────────
+
+model StudyRoom {
+  id        String     @id @default(cuid())
+  hostId    String
+  name      String
+  subject   String
+  max       Int        @default(10)
+  code      String     @unique
+  status    RoomStatus @default(open)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  host    User              @relation("RoomHost", fields: [hostId], references: [id], onDelete: Cascade)
+  members StudyRoomMember[]
+
+  @@index([hostId])
+  @@map("study_rooms")
+}
+
+model StudyRoomMember {
+  id       String   @id @default(cuid())
+  roomId   String
+  userId   String
+  joinedAt DateTime @default(now())
+
+  room StudyRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@index([roomId])
+  @@index([userId])
+  @@map("study_room_members")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Groups
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Group {
+  id        String   @id @default(cuid())
+  hostId    String
+  name      String
+  icon      String?  @default("👥")
+  avatar    String?  @default("#14d6b8")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  host        User          @relation("GroupHost", fields: [hostId], references: [id], onDelete: Cascade)
+  members     GroupMember[]
+  sharedGoals SharedGoal[]
+
+  @@index([hostId])
+  @@map("groups")
+}
+
+model GroupMember {
+  id       String   @id @default(cuid())
+  groupId  String
+  userId   String
+  joinedAt DateTime @default(now())
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([groupId])
+  @@index([userId])
+  @@map("group_members")
+}
+
+model SharedGoal {
+  id        String   @id @default(cuid())
+  groupId   String
+  title     String
+  subject   String?
+  pct       Int      @default(0)
+  icon      String?  @default("🎯")
+  color     String?  @default("#14d6b8")
+  due       String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId])
+  @@map("shared_goals")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Alerts
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Alert {
+  id        String   @id @default(cuid())
+  userId    String
+  subject   String
+  issue     String
+  delta     String?
+  color     String?  @default("var(--red)")
+  icon      String?  @default("⚠️")
+  action    String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, createdAt])
+  @@map("alerts")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Saved Resources
+// ─────────────────────────────────────────────────────────────────────────────
+
+model SavedResource {
+  id        String       @id @default(cuid())
+  userId    String
+  subjectId String?
+  type      ResourceType
+  title     String
+  url       String
+  thumbnail String?
+  author    String?
+  publisher String?
+  channel   String?
+  snippet   String?
+  meta      Json?
+  createdAt DateTime     @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectRef Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([userId, type])
+  @@map("saved_resources")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AI Chat
+// ─────────────────────────────────────────────────────────────────────────────
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  role      ChatRole
+  content   String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, createdAt])
+  @@map("chat_messages")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Generated Timetable
+// ─────────────────────────────────────────────────────────────────────────────
+
+model GeneratedTimetable {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  grid      Json
+  params    Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("generated_timetables")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Revision Plans
+// ─────────────────────────────────────────────────────────────────────────────
+
+model RevisionPlan {
+  id        String   @id @default(cuid())
+  userId    String
+  examId    String?
+  title     String
+  plan      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("revision_plans")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Quiz Sets
+// ─────────────────────────────────────────────────────────────────────────────
+
+model QuizSet {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  type      QuizType
+  items     Json
+  score     Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("quiz_sets")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Gamification
+// ─────────────────────────────────────────────────────────────────────────────
+
+model UserStats {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  totalXp        Int      @default(0)
+  level          Int      @default(1)
+  coins          Int      @default(0)
+  currentStreak  Int      @default(0)
+  longestStreak  Int      @default(0)
+  lastActiveDate String?
+  websiteUsageMins Int    @default(0)
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_stats")
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  title       String
+  description String
+  icon        String   @default("🏆")
+  xpReward    Int      @default(0)
+  coinReward  Int      @default(0)
+  rarity      String   @default("common")
+  createdAt   DateTime @default(now())
+
+  earnedBy UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  earnedAt      DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+  @@map("user_achievements")
+}
+
+model Quest {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  title       String
+  description String
+  type        String   @default("daily")
+  targetValue Int      @default(1)
+  xpReward    Int      @default(25)
+  coinReward  Int      @default(10)
+  icon        String   @default("🎯")
+  createdAt   DateTime @default(now())
+
+  progress UserQuestProgress[]
+
+  @@map("quests")
+}
+
+model UserQuestProgress {
+  id        String    @id @default(cuid())
+  userId    String
+  questId   String
+  periodKey String
+  current   Int       @default(0)
+  claimed   Boolean   @default(false)
+  claimedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quest Quest @relation(fields: [questId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questId, periodKey])
+  @@index([userId, periodKey])
+  @@map("user_quest_progress")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Friends
+// ─────────────────────────────────────────────────────────────────────────────
+
+model FriendRequest {
+  id         String              @id @default(cuid())
+  senderId   String
+  receiverId String
+  status     FriendRequestStatus @default(pending)
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+
+  sender   User @relation("Sender",   fields: [senderId],   references: [id], onDelete: Cascade)
+  receiver User @relation("Receiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, receiverId])
+  @@index([senderId])
+  @@index([receiverId])
+  @@map("friend_requests")
+}
+
+model Friendship {
+  id        String   @id @default(cuid())
+  user1Id   String
+  user2Id   String
+  createdAt DateTime @default(now())
+
+  user1 User @relation("User1", fields: [user1Id], references: [id], onDelete: Cascade)
+  user2 User @relation("User2", fields: [user2Id], references: [id], onDelete: Cascade)
+
+  @@unique([user1Id, user2Id])
+  @@index([user1Id])
+  @@index([user2Id])
+  @@map("friendships")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Notifications
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}

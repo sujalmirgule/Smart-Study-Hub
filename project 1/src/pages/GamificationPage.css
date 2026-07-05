@@ -1,0 +1,606 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   GamificationPage.css — Smart Study Hub
+   Premium, premium, dark-mode gamification design.
+   Uses CSS custom properties from App.css and Dashboard.css.
+═══════════════════════════════════════════════════════════════════════ */
+
+/* ─── Gradient text helper ─────────────────────────────────────────── */
+.gradient-text {
+  background: linear-gradient(90deg, #14d6b8 0%, #39ff9a 50%, #f0c84a 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ─── Gamification page — scoped design tokens (dark defaults only) ── */
+/* Note: do NOT redefine --border or --card-bg here; use var(--surface) etc. */
+.gam-page {
+  --gam-amber:  #f0c84a;
+  --gam-purple: #a855f7;
+  --gam-pink:   #ff7eb3;
+  --gam-orange: #ff9532;
+}
+
+/* ─── Stat bar ─────────────────────────────────────────────────────── */
+.gam-stat-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px 22px;
+  margin-bottom: 20px;
+  align-items: center;
+}
+.gam-stat-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.gam-stat-ico { font-size: 20px; }
+.gam-stat-val { font-size: 18px; font-weight: 700; color: var(--text); line-height: 1; }
+.gam-stat-lbl { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+/* ─── Profile rank card ────────────────────────────────────────────── */
+.gam-profile-card {
+  position: relative;
+  background: linear-gradient(135deg, rgba(20,214,184,0.05) 0%, rgba(57,255,154,0.03) 50%, rgba(168,85,247,0.05) 100%);
+  border: 1px solid rgba(20,214,184,0.15);
+  border-radius: 24px;
+  padding: 32px 36px;
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+.gam-profile-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.gam-profile-left { flex-shrink: 0; }
+.gam-profile-right { flex: 1; min-width: 0; }
+
+/* Level ring */
+.gam-ring-wrap {
+  position: relative;
+  width: 150px;
+  height: 150px;
+}
+.gam-ring-wrap svg { position: absolute; inset: 0; }
+.gam-ring-inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.gam-avatar-lg {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 800;
+  color: #0c1520;
+}
+.gam-ring-lv {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--text);
+}
+
+/* Profile text */
+.gam-profile-name  { font-size: 26px; font-weight: 800; color: var(--text); margin-bottom: 2px; }
+.gam-profile-title { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 16px; }
+.gam-xp-row   { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.gam-xp-label { font-size: 12px; color: var(--text2); }
+.gam-xp-nums  { font-size: 12px; font-weight: 600; color: var(--text2); }
+.gam-xp-pct   { font-size: 11px; color: var(--text2); margin-top: 4px; }
+
+/* Chips row */
+.gam-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.gam-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+.gam-chip-coin   { border-color: rgba(240,200,74,.25); color: var(--gold); }
+.gam-chip-streak { border-color: rgba(255,107,53,.25); color: var(--gam-orange, #ff9532); }
+
+/* Equipped badges */
+.gam-equipped-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.gam-equipped-label { font-size: 11px; color: var(--text2); }
+.gam-eq-badge {
+  font-size: 20px;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  transition: all .2s ease;
+  opacity: .6;
+}
+.gam-eq-badge.active {
+  border-color: var(--badge-color, var(--teal));
+  box-shadow: 0 0 12px var(--badge-color, var(--teal));
+  opacity: 1;
+}
+
+/* ─── Progress track/fill ──────────────────────────────────────────── */
+.gam-prog-track {
+  background: var(--surface2);
+  overflow: hidden;
+  width: 100%;
+}
+.gam-prog-fill {
+  transition: width 1s cubic-bezier(.4,0,.2,1);
+}
+
+/* ─── Section wrapper ──────────────────────────────────────────────── */
+.gam-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 26px 28px;
+  margin-bottom: 20px;
+}
+.gam-section-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+.gam-section-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 4px;
+}
+.gam-section-sub {
+  font-size: 12px;
+  color: var(--text2);
+  margin: 0;
+}
+
+/* Section badge counter */
+.gam-section-badge {
+  background: rgba(20,214,184,0.12);
+  color: var(--teal);
+  border: 1px solid rgba(20,214,184,0.25);
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ─── Two-column quest layout ──────────────────────────────────────── */
+.gam-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+@media (max-width: 880px) {
+  .gam-two-col { grid-template-columns: 1fr; }
+}
+
+/* ─── Daily Quest cards ────────────────────────────────────────────── */
+.gam-quest-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gam-quest-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  transition: border-color .2s;
+}
+.gam-quest-card.gam-quest-ready { border-color: rgba(57,255,154,0.35); }
+.gam-quest-card.gam-quest-done  { border-color: rgba(20,214,184,0.25); opacity: .7; }
+
+.gam-quest-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.gam-quest-ico  { font-size: 22px; flex-shrink: 0; line-height: 1; }
+.gam-quest-info { flex: 1; min-width: 0; }
+.gam-quest-name { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
+.gam-quest-desc { font-size: 11px; color: var(--text2); line-height: 1.4; }
+
+.gam-quest-chips {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.gam-rchip {
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 10px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+.gam-rchip-xp   { background: rgba(20,214,184,0.12); color: var(--teal); }
+.gam-rchip-coin { background: rgba(240,200,74,0.12);  color: var(--gold); }
+
+.gam-quest-bot       { margin-top: 2px; }
+.gam-quest-status    {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 6px;
+}
+.gam-quest-prog-txt  { font-size: 11px; color: var(--text2); }
+.gam-pct-txt         { font-size: 11px; color: var(--teal); font-weight: 600; }
+.gam-claimed-lbl     { font-size: 11px; color: var(--teal); font-weight: 700; }
+
+.gam-claim-btn {
+  background: linear-gradient(90deg, var(--teal), #39ff9a);
+  border: none;
+  border-radius: 8px;
+  color: #0c1520;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 12px;
+  cursor: pointer;
+  transition: transform .15s, box-shadow .15s;
+  letter-spacing: 0.02em;
+}
+.gam-claim-btn:hover {
+  transform: scale(1.04);
+  box-shadow: 0 0 12px rgba(20,214,184,0.4);
+}
+
+/* ─── Weekly cards ─────────────────────────────────────────────────── */
+.gam-weekly-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gam-weekly-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  transition: border-color .2s;
+}
+.gam-weekly-card.gam-quest-ready { border-color: rgba(168,85,247,0.4); }
+.gam-weekly-card.gam-quest-done  { border-color: rgba(20,214,184,0.25); opacity: .7; }
+.gam-weekly-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.gam-weekly-ico  { font-size: 22px; flex-shrink: 0; }
+.gam-weekly-info { flex: 1; min-width: 0; }
+.gam-weekly-name { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
+.gam-weekly-desc { font-size: 11px; color: var(--text2); }
+
+/* ─── Achievements ─────────────────────────────────────────────────── */
+.gam-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.gam-filter-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  color: var(--text2);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 14px;
+  cursor: pointer;
+  transition: all .2s;
+}
+.gam-filter-btn.active,
+.gam-filter-btn:hover {
+  background: rgba(20,214,184,0.12);
+  border-color: rgba(20,214,184,0.4);
+  color: var(--teal);
+}
+
+.gam-badge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+}
+.gam-badge-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  transition: border-color .3s, box-shadow .3s, transform .2s;
+}
+.gam-badge-card.earned { transform: translateY(-2px); }
+.gam-badge-card.earned:hover { transform: translateY(-4px); }
+
+.gam-badge-ico-wrap {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--surface2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .3s;
+}
+.gam-badge-ico { font-size: 26px; }
+.gam-badge-body { text-align: center; width: 100%; }
+.gam-badge-name { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+.gam-badge-desc { font-size: 11px; color: var(--text2); margin-bottom: 8px; line-height: 1.4; }
+.gam-badge-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.gam-rarity-lbl      { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+.gam-earned-tag      { font-size: 10px; font-weight: 700; color: var(--teal); }
+.gam-reward-preview  { font-size: 10px; color: var(--text2); }
+
+/* ─── Skill Tree ───────────────────────────────────────────────────── */
+.gam-skill-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.gam-branch { }
+.gam-branch-hdr {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.gam-branch-icon  { font-size: 20px; }
+.gam-branch-label { font-size: 15px; font-weight: 700; color: var(--text); }
+.gam-branch-prog  {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text2);
+  background: var(--surface2);
+  border-radius: 10px;
+  padding: 2px 10px;
+}
+
+.gam-branch-nodes {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.gam-node-wrap {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.gam-connector {
+  width: 28px;
+  height: 2px;
+  background: var(--border);
+  flex-shrink: 0;
+  transition: background .4s;
+}
+.gam-node {
+  width: 110px;
+  flex-shrink: 0;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 10px;
+  text-align: center;
+  cursor: default;
+  transition: all .3s;
+}
+.gam-node.unlocked {
+  cursor: default;
+  animation: gam-node-pop .4s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes gam-node-pop {
+  from { transform: scale(.85); opacity: 0; }
+  to   { transform: scale(1);   opacity: 1; }
+}
+.gam-node-ico   { font-size: 20px; display: block; margin-bottom: 8px; }
+.gam-node-title { font-size: 11px; font-weight: 700; color: var(--text); margin-bottom: 3px; }
+.gam-node-req   { font-size: 10px; color: var(--text2); line-height: 1.3; }
+
+/* ─── Reward Store ─────────────────────────────────────────────────── */
+.gam-balance-chip {
+  background: rgba(240,200,74,0.12);
+  border: 1px solid rgba(240,200,74,0.25);
+  border-radius: 20px;
+  padding: 6px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.gam-store-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+  gap: 14px;
+}
+.gam-store-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 20px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  transition: border-color .25s, transform .2s, box-shadow .25s;
+  position: relative;
+  overflow: hidden;
+}
+.gam-store-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 0%, var(--store-c, #14d6b8)14, transparent 65%);
+  pointer-events: none;
+}
+.gam-store-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--store-c, rgba(255,255,255,0.15));
+  box-shadow: 0 8px 28px rgba(0,0,0,0.25);
+}
+.gam-store-card.owned { border-color: rgba(20,214,184,0.3); }
+.gam-store-card.soon  { opacity: .55; }
+
+.gam-store-ico   { font-size: 34px; position: relative; }
+.gam-store-type  { font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text2); font-weight: 700; }
+.gam-store-name  { font-size: 13px; font-weight: 700; color: var(--text); }
+.gam-store-desc  { font-size: 11px; color: var(--text2); line-height: 1.4; }
+.gam-store-foot  { margin-top: auto; width: 100%; }
+
+.gam-store-btn {
+  width: 100%;
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  transition: all .2s;
+}
+.gam-btn-buy {
+  background: linear-gradient(90deg, var(--teal), #39ff9a);
+  color: #0c1520;
+}
+.gam-btn-buy:hover { transform: scale(1.04); box-shadow: 0 0 14px rgba(20,214,184,0.4); }
+.gam-btn-owned {
+  background: rgba(20,214,184,0.08);
+  border: 1px solid rgba(20,214,184,0.25);
+  color: var(--teal);
+}
+.gam-btn-owned.equipped {
+  background: rgba(20,214,184,0.2);
+  box-shadow: 0 0 12px rgba(20,214,184,0.3);
+}
+.gam-btn-disabled {
+  background: var(--surface);
+  color: var(--text2);
+  cursor: not-allowed;
+}
+.gam-soon-lbl {
+  display: block;
+  font-size: 10px;
+  color: var(--text2);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.gam-store-feedback {
+  font-size: 12px;
+  color: var(--gold);
+  margin-left: 12px;
+  font-weight: 600;
+}
+
+/* ─── Leaderboard empty ────────────────────────────────────────────── */
+.gam-lb-empty {
+  text-align: center;
+  padding: 40px 20px;
+}
+.gam-lb-icon  { font-size: 48px; margin-bottom: 14px; }
+.gam-lb-title { font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+.gam-lb-desc  { font-size: 13px; color: var(--text2); line-height: 1.6; max-width: 420px; margin: 0 auto; }
+
+/* ─── Gamification Toast notification ─────────────────────────────── */
+.gam-toast {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  z-index: 2000;
+  background: linear-gradient(135deg, #1a2540, #0f1f30);
+  border: 1px solid rgba(20,214,184,0.35);
+  border-radius: 16px;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 30px rgba(20,214,184,0.12);
+  animation: gam-toast-in .35s cubic-bezier(.34,1.56,.64,1) both;
+  min-width: 260px;
+  max-width: 340px;
+}
+.gam-toast.exiting { animation: gam-toast-out .25s ease-in both; }
+@keyframes gam-toast-in  { from { transform: translateX(120%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes gam-toast-out { from { transform: none; opacity: 1; } to { transform: translateX(120%); opacity: 0; } }
+
+.gam-toast-icon { font-size: 28px; }
+.gam-toast-body { flex: 1; min-width: 0; }
+.gam-toast-label{ font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--teal); font-weight: 700; }
+.gam-toast-msg  { font-size: 14px; font-weight: 700; color: #fff; margin-top: 2px; }
+.gam-toast-sub  { font-size: 12px; color: var(--text2, #8b95aa); }
+
+/* ─── Ghost button ─────────────────────────────────────────────────── */
+.btn-ghost {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 10px;
+  color: var(--text2, #8b95aa);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 20px;
+  cursor: pointer;
+  transition: all .2s;
+}
+.btn-ghost:hover {
+  border-color: rgba(20,214,184,0.3);
+  color: var(--teal);
+}
+
+/* ─── Responsive ───────────────────────────────────────────────────── */
+@media (max-width: 700px) {
+  .gam-profile-card  { flex-direction: column; align-items: flex-start; padding: 22px 20px; }
+  .gam-badge-grid    { grid-template-columns: 1fr 1fr; }
+  .gam-store-grid    { grid-template-columns: 1fr 1fr; }
+  .gam-stat-bar      { gap: 8px 12px; padding: 14px 16px; }
+  .gam-branch-nodes  { gap: 0; }
+  .gam-node          { width: 90px; }
+  .gam-connector     { width: 16px; }
+  .gam-toast         { bottom: 14px; right: 14px; min-width: 220px; }
+}
